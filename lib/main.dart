@@ -254,6 +254,7 @@ class _RootGateState extends State<_RootGate> {
       locator: _cityLocator,
       addresses: _addresses,
     ),
+    filters: () => NearbyFilterStore(locator: _cityLocator),
   );
 
   /// Верификация — одна на сессию входа: экраны разделов пересоздаются, а
@@ -552,15 +553,8 @@ class _RootGateState extends State<_RootGate> {
           verification: _verification,
           auth: _auth,
           onProfile: _openProfile,
-          filters: NearbyFilterStore.persistent(
-            // фильтры — свои у каждого аккаунта; после офлайн-старта профиля
-            // ещё может не быть
-            userId: () async {
-              await _auth.ensureUser();
-              return _auth.user?.id;
-            },
-            locator: _cityLocator,
-          )..load(),
+          // фильтры — на сессию входа, до закрытия приложения
+          filters: _orders.nearbyFilters,
         ),
       };
 

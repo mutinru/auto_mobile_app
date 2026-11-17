@@ -271,6 +271,13 @@ README перечисляет ограничения приложения; зд�
   одна страница. `applyNearbyFilter` живёт только для `MockOrderRepository`.
   `NearbyWhen.apiValue`/`NearbySort.apiValue` — зеркала `AvailableOrders` на
   бекенде.
+  Фильтры (и «Мало откликов») — `NearbyFilterStore` на сессию входа
+  (`OrderSession.nearbyFilters`), на устройство не пишутся: после запуска
+  лента снова с города по GPS. Первый запрос — только после
+  `NearbyFilterStore.prepare()` (город по GPS ≤ 5 с), «Сбросить» — через
+  `reset()` с тем же ожиданием; пока стор ждёт GPS, `NearbyFeedController`
+  запросов не шлёт. Не возвращай запрос «сразу, потом с городом» — лента
+  прыгала со всех городов на свой.
 - **VIN снимает исполнитель — только через `VinCapture`** (`widgets/vin_capture.dart`):
   снимок таблички обязателен, текст распознаёт ML Kit, правится руками. Он
   нужен и кандидату подбора (`StartInspectionScreen` → `addCar`), и старту

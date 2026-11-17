@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/nearby_filter.dart';
@@ -11,11 +13,16 @@ import 'order_store.dart';
 /// сервер — контроллер лишь решает, когда и с чем звать
 /// `OrderStore.loadAvailableOrders`. Шторки, отклик и переходы — у экрана.
 ///
+/// Первый запрос — только когда фильтр готов ([NearbyFilterStore.prepare]:
+/// город по GPS не дольше 5 с), и пока стор ждёт GPS (в том числе после
+/// «Сбросить»), запросов нет: лента уходит одним запросом с итоговым
+/// фильтром.
+///
 /// Экран создаёт контроллер в `initState` и зовёт [start], закрывает —
 /// [dispose].
 class NearbyFeedController extends ChangeNotifier {
-  /// [filters] — общий стор фильтров; null — свой, без сохранения между
-  /// запусками (закрывается вместе с контроллером).
+  /// [filters] — стор фильтров сессии; null — свой, без города по GPS
+  /// (закрывается вместе с контроллером).
   NearbyFeedController(this.store, {NearbyFilterStore? filters})
     : filters = filters ?? NearbyFilterStore(),
       _ownsFilters = filters == null;
@@ -24,7 +31,6 @@ class NearbyFeedController extends ChangeNotifier {
   final NearbyFilterStore filters;
   final bool _ownsFilters;
 
-  bool _fewResponsesOnly = false;
   (double, double)? _here;
   bool _nearUnavailable = false;
 
@@ -39,8 +45,12 @@ class NearbyFeedController extends ChangeNotifier {
 
   bool _disposed = false;
 
-  /// Только заказы с малым числом откликов.
-  bool get fewResponsesOnly => _fewResponsesOnly;
+  /// Только заказы с малым числом откликов — живёт в сторе фильтров.
+  bool get fewResponsesOnly => filters.fewResponses;
+
+  /// Фильтр ещё не готов к запросу (ждём город по GPS) — экран рисует
+  /// спиннер, а не «заказов нет».
+  bool get isPreparing => !filters.isPrepared || filters.isWaitingGps;
 
   /// Точка устройства для «· 8 км»; null — без геопозиции, только город.
   (double, double)? get here => _here;
@@ -49,10 +59,16 @@ class NearbyFeedController extends ChangeNotifier {
   /// строка над списком.
   bool get nearUnavailable => _nearUnavailable;
 
-  /// Подписка на фильтры, первая страница и точка устройства.
+  /// Подписка на фильтры, первая страница и точка устройства. Первую
+  /// страницу запрашивает уведомление [NearbyFilterStore.prepare]; стор уже
+  /// готов (экран открыт повторно) — сразу.
   void start() {
     filters.addListener(reload);
-    reload();
+    if (filters.isPrepared) {
+      reload();
+    } else {
+      unawaited(filters.prepare());
+    }
     locate();
   }
 
@@ -60,6 +76,8 @@ class NearbyFeedController extends ChangeNotifier {
   /// «Ближе ко мне» — с точкой устройства: удачу локатор кеширует, ждём её
   /// только в первый раз.
   Future<void> reload() async {
+    // итоговый фильтр придёт уведомлением стора — тогда и запрос
+    if (isPreparing) return;
     final token = ++_reloadToken;
     var filter = filters.filter;
     final nearest = filter.sort == NearbySort.nearest;
@@ -74,17 +92,15 @@ class NearbyFeedController extends ChangeNotifier {
       _nearUnavailable = unavailable;
       notifyListeners();
     }
-    final query = filter.toQuery(fewResponses: _fewResponsesOnly);
+    final few = filters.fewResponses;
+    final query = filter.toQuery(fewResponses: few);
     if (query == _lastQuery) return;
     _lastQuery = query;
-    store.loadAvailableOrders(filter: filter, fewResponses: _fewResponsesOnly);
+    store.loadAvailableOrders(filter: filter, fewResponses: few);
   }
 
-  void setFewResponses(bool value) {
-    _fewResponsesOnly = value;
-    notifyListeners();
-    reload();
-  }
+  /// Запрос уйдёт по уведомлению стора фильтров.
+  void setFewResponses(bool value) => filters.setFewResponses(value);
 
   Future<void> locate() async {
     final here = await store.locator?.position();
@@ -97,21 +113,14 @@ class NearbyFeedController extends ChangeNotifier {
   /// объясняется городом и предлагает все города, а не «сбросить фильтры».
   String? get onlyAutoCity {
     final f = filters.filter;
-    if (!filters.isAutoCity || _fewResponsesOnly) return null;
+    if (!filters.isAutoCity || filters.fewResponses) return null;
     if (f.cities.length != 1 || f.activeCount != 1) return null;
     return f.cities.first;
   }
 
-  /// Снять всё, кроме сортировки и города по GPS.
-  void resetFilters() {
-    _fewResponsesOnly = false;
-    notifyListeners();
-    filters.set(
-      NearbyFilter(sort: filters.filter.sort, cities: filters.gpsCities),
-    );
-    // фильтр шторки мог и не измениться — «Мало откликов» тоже сброшено
-    reload();
-  }
+  /// Снять всё, кроме сортировки, город — по GPS ([NearbyFilterStore.reset]):
+  /// запрос уйдёт один, когда город определится (не дольше 5 с).
+  void resetFilters() => unawaited(filters.reset());
 
   /// Показать все города: снять город фильтра.
   void showAllCities() =>

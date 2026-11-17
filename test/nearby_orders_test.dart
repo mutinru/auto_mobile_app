@@ -371,8 +371,8 @@ void main() {
       WidgetTester tester,
       (double, double)? here,
     ) async {
-      final filters = NearbyFilterStore();
-      await filters.set(const NearbyFilter(sort: NearbySort.nearest));
+      final filters = NearbyFilterStore()
+        ..set(const NearbyFilter(sort: NearbySort.nearest));
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.dark,
@@ -511,20 +511,38 @@ void main() {
           ),
         );
 
-    NearbyFilterStore storeFor(LocationService location) =>
-        NearbyFilterStore.withStorage(
-          () async => null,
-          (_) async {},
-          CityLocator(MockCityRepository(), location),
-        );
+    NearbyFilterStore storeFor(LocationService location) => NearbyFilterStore(
+      locator: CityLocator(MockCityRepository(), location),
+      gpsWait: const Duration(milliseconds: 50),
+    );
+
+    testWidgets('пока ждём город — спиннер, запроса ещё нет', (tester) async {
+      final location = _GatedHere((55.7558, 37.6173));
+      final filters = NearbyFilterStore(
+        locator: CityLocator(MockCityRepository(), location),
+        // дольше теста: город так и не пришёл
+        gpsWait: const Duration(minutes: 1),
+      );
+      await tester.pumpWidget(withGps(location, filters));
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(filters.isWaitingGps, isTrue);
+
+      location.gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Москва  ✕'), findsOneWidget);
+    });
 
     testWidgets('GPS ответил при открытой шторке — город отмечен', (
       tester,
     ) async {
       final location = _GatedHere((55.7558, 37.6173));
       final filters = storeFor(location);
-      unawaited(filters.load());
       await tester.pumpWidget(withGps(location, filters));
+      // GPS молчит дольше ожидания — лента ушла по всем городам
+      await tester.pump(const Duration(milliseconds: 60));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byIcon(Icons.tune));
@@ -548,7 +566,6 @@ void main() {
     ) async {
       final location = _GatedHere(null)..gate.complete();
       final filters = storeFor(location);
-      await filters.load();
       await tester.pumpWidget(withGps(location, filters));
       await tester.pumpAndSettle();
 
@@ -576,7 +593,6 @@ void main() {
     ) async {
       final location = _GatedHere(null)..gate.complete();
       final filters = storeFor(location);
-      await filters.load();
       await tester.pumpWidget(withGps(location, filters));
       await tester.pumpAndSettle();
       expect(find.text('Москва  ✕'), findsNothing);

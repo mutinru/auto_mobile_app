@@ -53,7 +53,8 @@ class NearbyOrdersScreen extends StatefulWidget {
   /// Иконка профиля в шапке. null — иконки нет.
   final VoidCallback? onProfile;
 
-  /// Фильтры шторки. null — свои, без сохранения между запусками.
+  /// Фильтры шторки — стор сессии входа (`OrderSession.nearbyFilters`).
+  /// null — свои, без города по GPS (тесты).
   final NearbyFilterStore? filters;
 
   @override
@@ -242,8 +243,10 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
       );
     }
     // спиннер на весь экран — только пока показывать нечего; при смене
-    // фильтра прежний список стоит до ответа, сверху — полоска загрузки
-    if (store.isLoadingAvailable && orders.isEmpty) {
+    // фильтра прежний список стоит до ответа, сверху — полоска загрузки.
+    // Пока ждём город по GPS, запроса ещё нет — без этого мелькнуло бы
+    // «заказов нет»
+    if ((store.isLoadingAvailable || _feed.isPreparing) && orders.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -316,7 +319,8 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
       ),
     );
 
-    if (!store.isLoadingAvailable) return list;
+    // «Сбросить» ждёт город по GPS — прежний список с полоской загрузки
+    if (!store.isLoadingAvailable && !_feed.isPreparing) return list;
     return Stack(
       children: [
         list,

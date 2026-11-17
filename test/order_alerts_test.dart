@@ -199,8 +199,8 @@ void main() {
     );
 
     Future<void> pumpFeed(WidgetTester tester, _FakeAuth auth) async {
-      final filters = NearbyFilterStore();
-      await filters.set(const NearbyFilter(cities: {'Казань'}));
+      final filters = NearbyFilterStore()
+        ..set(const NearbyFilter(cities: {'Казань'}));
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.dark,

@@ -37,7 +37,7 @@ class _Recording extends MockOrderRepository {
 class _GatedHere implements LocationService {
   _GatedHere(this.point);
 
-  final (double, double)? point;
+  (double, double)? point;
   final gate = Completer<void>();
 
   @override
@@ -73,7 +73,7 @@ void main() {
     await settle();
     expect(repo.requests, hasLength(1));
 
-    await feed.filters.set(const NearbyFilter(kind: OrderKind.inspection));
+    feed.filters.set(const NearbyFilter(kind: OrderKind.inspection));
     await settle();
     expect(repo.requests, hasLength(2));
     expect(repo.requests.last.filter.kind, OrderKind.inspection);
@@ -106,7 +106,7 @@ void main() {
     final feed = NearbyFeedController(store)..start();
     addTearDown(feed.dispose);
 
-    await feed.filters.set(const NearbyFilter(sort: NearbySort.nearest));
+    feed.filters.set(const NearbyFilter(sort: NearbySort.nearest));
     await settle();
 
     expect(feed.nearUnavailable, isTrue);
@@ -125,8 +125,8 @@ void main() {
     final before = repo.requests.length;
 
     // «Ближе ко мне» ждёт GPS, а пользователь уже сменил сортировку
-    await feed.filters.set(const NearbyFilter(sort: NearbySort.nearest));
-    await feed.filters.set(const NearbyFilter(sort: NearbySort.priceDesc));
+    feed.filters.set(const NearbyFilter(sort: NearbySort.nearest));
+    feed.filters.set(const NearbyFilter(sort: NearbySort.priceDesc));
     gps.gate.complete();
     await settle();
 
@@ -138,21 +138,109 @@ void main() {
   });
 
   group('город по GPS', () {
-    NearbyFilterStore gpsFilters() => NearbyFilterStore.withStorage(
-      () async => null,
-      (_) async {},
-      CityLocator(MockCityRepository(), _GatedHere(_moscow)..gate.complete()),
+    NearbyFilterStore gpsFilters([_GatedHere? gps]) => NearbyFilterStore(
+      locator: CityLocator(
+        MockCityRepository(),
+        gps ?? (_GatedHere(_moscow)..gate.complete()),
+      ),
+      gpsWait: const Duration(milliseconds: 50),
     );
 
-    test('опустошил ленту только он — onlyAutoCity', () async {
-      final filters = gpsFilters();
-      addTearDown(filters.dispose);
+    NearbyFeedController open(NearbyFilterStore filters) {
       final feed = NearbyFeedController(
         mockStore(orders: repo),
         filters: filters,
       )..start();
       addTearDown(feed.dispose);
-      await filters.load();
+      return feed;
+    }
+
+    test('первое открытие — ждём город и шлём один запрос с ним', () async {
+      final filters = gpsFilters();
+      addTearDown(filters.dispose);
+      final feed = open(filters);
+      expect(feed.isPreparing, isTrue);
+      expect(repo.requests, isEmpty);
+
+      await filters.prepare();
+      await settle();
+
+      expect(feed.isPreparing, isFalse);
+      expect(repo.requests, hasLength(1));
+      expect(repo.requests.single.filter.cities, {'Москва'});
+    });
+
+    test('GPS не ответил вовремя — один запрос по всем городам', () async {
+      final gps = _GatedHere(_moscow);
+      final filters = gpsFilters(gps);
+      addTearDown(filters.dispose);
+      open(filters);
+
+      await filters.prepare();
+      await settle();
+      expect(repo.requests, hasLength(1));
+      expect(repo.requests.single.filter.cities, isEmpty);
+
+      // город пришёл позже — подставился, второй запрос только теперь
+      gps.gate.complete();
+      await settle();
+      await settle();
+      expect(repo.requests, hasLength(2));
+      expect(repo.requests.last.filter.cities, {'Москва'});
+    });
+
+    test(
+      'повторное открытие экрана — один запрос, фильтры сессии на месте',
+      () async {
+        final filters = gpsFilters();
+        addTearDown(filters.dispose);
+        final first = NearbyFeedController(
+          mockStore(orders: repo),
+          filters: filters,
+        )..start();
+        await filters.prepare();
+        filters.set(filters.filter.copyWith(when: NearbyWhen.today));
+        first.setFewResponses(true);
+        await settle();
+        first.dispose();
+        repo.requests.clear();
+
+        final again = open(filters);
+        expect(again.isPreparing, isFalse);
+        await settle();
+
+        expect(repo.requests, hasLength(1));
+        expect(repo.requests.single.filter.when, NearbyWhen.today);
+        expect(repo.requests.single.filter.cities, {'Москва'});
+        expect(repo.requests.single.few, isTrue);
+      },
+    );
+
+    test('«Сбросить» до определения города — один запрос с ним', () async {
+      final gps = _GatedHere(null)..gate.complete();
+      final filters = gpsFilters(gps);
+      addTearDown(filters.dispose);
+      final feed = open(filters);
+      await filters.prepare();
+      filters.set(const NearbyFilter(kind: OrderKind.inspection));
+      await settle();
+      repo.requests.clear();
+
+      gps.point = _moscow;
+      feed.resetFilters();
+      await settle();
+      await settle();
+
+      expect(repo.requests, hasLength(1));
+      expect(repo.requests.single.filter.cities, {'Москва'});
+      expect(repo.requests.single.filter.kind, isNull);
+    });
+
+    test('опустошил ленту только он — onlyAutoCity', () async {
+      final filters = gpsFilters();
+      addTearDown(filters.dispose);
+      final feed = open(filters);
+      await filters.prepare();
 
       expect(filters.isAutoCity, isTrue);
       expect(feed.onlyAutoCity, filters.gpsCities.single);
@@ -167,13 +255,9 @@ void main() {
       () async {
         final filters = gpsFilters();
         addTearDown(filters.dispose);
-        final feed = NearbyFeedController(
-          mockStore(orders: repo),
-          filters: filters,
-        )..start();
-        addTearDown(feed.dispose);
-        await filters.load();
-        await filters.set(
+        final feed = open(filters);
+        await filters.prepare();
+        filters.set(
           filters.filter.copyWith(
             sort: NearbySort.priceDesc,
             kind: () => OrderKind.selection,
@@ -198,7 +282,7 @@ void main() {
   test('чипы включённых фильтров снимают свой фильтр', () async {
     final feed = NearbyFeedController(mockStore(orders: repo));
     addTearDown(feed.dispose);
-    await feed.filters.set(
+    feed.filters.set(
       const NearbyFilter(
         kind: OrderKind.inspection,
         minPrice: 5000,
