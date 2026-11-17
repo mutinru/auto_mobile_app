@@ -6,6 +6,8 @@ import 'package:auto_podbor_mobile/data/auth_service.dart';
 import 'package:auto_podbor_mobile/data/mock_order_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_verification_repository.dart';
 import 'package:auto_podbor_mobile/models/current_user.dart';
+import 'package:auto_podbor_mobile/models/order.dart';
+import 'package:auto_podbor_mobile/screens/my_orders_screen.dart';
 import 'package:auto_podbor_mobile/screens/profile_screen.dart';
 import 'package:auto_podbor_mobile/state/verification_status.dart';
 import 'package:auto_podbor_mobile/theme/app_theme.dart';
@@ -14,6 +16,12 @@ import 'package:auto_podbor_mobile/widgets/theme_switch.dart';
 import 'package:auto_podbor_mobile/widgets/executor_stats.dart';
 
 import 'support/stores.dart';
+
+/// Исполнитель без активных взятых заказов: всё выполнено.
+class _NoActiveRepo extends MockOrderRepository {
+  @override
+  Future<List<Order>> fetchAssignedOrders() async => const [];
+}
 
 void main() {
   /// Блок «Выполнять заказы» ниже сгиба: в стандартные 800×600 ленивый
@@ -27,15 +35,14 @@ void main() {
   Widget app({
     required bool required,
     CurrentUser? user,
+    MockOrderRepository? orders,
     Future<void> Function()? onLogout,
     Future<void> Function()? onDeleteAccount,
   }) => MaterialApp(
     theme: AppTheme.dark,
     home: ProfileScreen(
       auth: user == null ? AuthService() : (AuthService()..debugSetUser(user)),
-      store: mockStore(
-        orders: MockOrderRepository(),
-      ),
+      store: mockStore(orders: orders ?? MockOrderRepository()),
       verification: VerificationStatus(
         MockVerificationRepository(required: required),
       ),
@@ -145,6 +152,47 @@ void main() {
 
     expect(find.text('Выполнять заказы'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+  });
+
+  group('«Взятые заказы» без активных', () {
+    const done = CurrentUser(
+      id: 10,
+      name: 'Максим К.',
+      completedOrdersCount: 1,
+      assignedFinishedCount: 1,
+    );
+    const fresh = CurrentUser(id: 10, name: 'Максим К.');
+
+    for (final required in [false, true]) {
+      final branch = required ? 'с верификацией' : 'без верификации';
+
+      testWidgets('есть завершённые — вход в список, $branch', (tester) async {
+        tallScreen(tester);
+        await tester.pumpWidget(
+          app(required: required, user: done, orders: _NoActiveRepo()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Пройти верификацию'), findsNothing);
+        await tester.tap(find.text('Взятые заказы'));
+        await tester.pumpAndSettle();
+        expect(find.byType(MyOrdersScreen), findsOneWidget);
+      });
+
+      testWidgets('заказов не было — входа нет, $branch', (tester) async {
+        tallScreen(tester);
+        await tester.pumpWidget(
+          app(required: required, user: fresh, orders: _NoActiveRepo()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Взятые заказы'), findsNothing);
+        expect(
+          find.text('Пройти верификацию'),
+          required ? findsOneWidget : findsNothing,
+        );
+      });
+    }
   });
 
   testWidgets('свой рейтинг исполнителя и переход к отзывам', (tester) async {

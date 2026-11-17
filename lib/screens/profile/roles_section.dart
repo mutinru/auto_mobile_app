@@ -63,12 +63,17 @@ class ProfileRolesSection extends StatelessWidget {
     );
   }
 
-  void _openAssigned(BuildContext context) => Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) =>
-          MyOrdersScreen(store: store, auth: auth, asExecutor: true),
-    ),
-  );
+  /// Там исполнитель мог закрыть заказ — счётчик завершённых перечитываем,
+  /// иначе без активных профиль спрятал бы вход по старому нулю.
+  Future<void> _openAssigned(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            MyOrdersScreen(store: store, auth: auth, asExecutor: true),
+      ),
+    );
+    await auth.refreshUser();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +82,9 @@ class ProfileRolesSection extends StatelessWidget {
     final assigned = store.assignedOrders;
     final verificationRequired = verification.summary?.required ?? false;
     final active = orders.where((o) => !o.status.isFinished).length;
+    // активные или уже завершённые — вкладка «Завершённые» тоже в этом списке
+    final hasAssigned =
+        assigned.isNotEmpty || (user?.assignedFinishedCount ?? 0) > 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,12 +125,12 @@ class ProfileRolesSection extends StatelessWidget {
             onAction: onNearbyOrders,
             statsWidgets: _executorStats(user, assigned.length),
             stateExtra: _ratingLine(context, user),
-            secondaryLabel: assigned.isEmpty
-                ? 'Пройти верификацию'
-                : 'Взятые заказы',
+            secondaryLabel: hasAssigned
+                ? 'Взятые заказы'
+                : 'Пройти верификацию',
             onSecondary: () async {
-              if (assigned.isNotEmpty) {
-                _openAssigned(context);
+              if (hasAssigned) {
+                await _openAssigned(context);
                 return;
               }
               await Navigator.of(context).push(
@@ -148,8 +156,8 @@ class ProfileRolesSection extends StatelessWidget {
             onAction: onNearbyOrders,
             statsWidgets: _executorStats(user, assigned.length),
             stateExtra: _ratingLine(context, user),
-            secondaryLabel: assigned.isEmpty ? null : 'Взятые заказы',
-            onSecondary: assigned.isEmpty ? null : () => _openAssigned(context),
+            secondaryLabel: hasAssigned ? 'Взятые заказы' : null,
+            onSecondary: hasAssigned ? () => _openAssigned(context) : null,
           ),
       ],
     );

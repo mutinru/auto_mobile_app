@@ -17,6 +17,7 @@ class CurrentUser {
     this.reviewsCount = 0,
     this.completedOrdersCount = 0,
     this.missedOrdersCount = 0,
+    this.assignedFinishedCount = 0,
     this.payout,
     this.pushMuted = const {},
     this.orderAlerts = const OrderAlerts(),
@@ -42,6 +43,11 @@ class CurrentUser {
 
   /// Свои сорванные осмотры (день осмотра прошёл без отчёта).
   final int missedOrdersCount;
+
+  /// Завершённые «Взятые заказы» — правило «завершён» считает сервер, как и
+  /// для их вкладки; локально не досчитывай. Без активных по нему решаем,
+  /// показывать ли вход в список в профиле.
+  final int assignedFinishedCount;
 
   /// Свои реквизиты для оплаты разового осмотра; null — ещё не указаны,
   /// тогда форма отклика на осмотр их спросит.
@@ -98,6 +104,7 @@ class CurrentUser {
     reviewsCount: json['reviews_count'] as int? ?? 0,
     completedOrdersCount: json['completed_orders_count'] as int? ?? 0,
     missedOrdersCount: json['missed_orders_count'] as int? ?? 0,
+    assignedFinishedCount: json['assigned_finished_count'] as int? ?? 0,
     payout: json['payout'] != null
         ? Payout.fromJson(json['payout'] as Map<String, dynamic>)
         : null,

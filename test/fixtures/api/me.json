@@ -17,6 +17,7 @@
             "reviews_count": 0,
             "completed_orders_count": 0,
             "missed_orders_count": 0,
+            "assigned_finished_count": 0,
             "payout": {
                 "card": "2200000000000009",
                 "phone": null,

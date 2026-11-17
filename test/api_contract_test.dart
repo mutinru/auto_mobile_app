@@ -172,6 +172,10 @@ void main() {
       expect(me.name, 'Максим К.');
       expect(me.phone, '+79000000001');
       expect(me.payout, isNotNull);
+      expect(
+        me.assignedFinishedCount,
+        (body('me')['data'] as Map)['assigned_finished_count'],
+      );
     });
 
     test('phone_code_sent — код отправлен', () async {
