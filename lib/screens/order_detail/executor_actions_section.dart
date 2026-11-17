@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../models/library_inspection.dart';
 import '../../models/order.dart';
+import '../../util/ru_plural.dart';
 import '../../widgets/app_ui.dart';
 
 /// Действия исполнителя подбора (ревью №16): новый кандидат, свой готовый
 /// осмотр, «Заказчик купил машину», отказ. Каждая кнопка — по правилу сервера
 /// (`actions` / `canReportPurchase` / `canRelease`).
+///
+/// Вторичные действия — карточками с пояснением ([ActionCard]), а не
+/// текстовыми кнопками: те терялись под зелёной, а «Из моих осмотров» не
+/// говорило, что делает. Отказ — отдельно, последним и цветом дефекта.
 class ExecutorActionsSection extends StatelessWidget {
   const ExecutorActionsSection({
     super.key,
@@ -57,23 +62,38 @@ class ExecutorActionsSection extends StatelessWidget {
             onPressed: onStartInspection,
           ),
           if (items.isNotEmpty)
-            CtaGhost(
-              label: 'Из моих осмотров · ${items.length}',
-              onPressed: attaching ? null : onAttachFromLibrary,
+            ActionCard(
+              icon: Icons.history,
+              title: 'Добавить уже осмотренную машину',
+              subtitle:
+                  '${counted(items.length, 'машина', 'машины', 'машин')} '
+                  'за ${library!.days} дней — без нового выезда, '
+                  'заказчик сразу увидит отчёт',
+              onTap: attaching ? null : onAttachFromLibrary,
             ),
         ],
         // заказчик купил, но не отметил — сообщает подборщик (правило с сервера)
         if (!viewerIsCustomer && order.canReportPurchase)
-          CtaGhost(
-            label: 'Заказчик купил машину',
-            onPressed: purchaseBusy ? null : onReportPurchase,
+          ActionCard(
+            icon: Icons.check_circle_outline,
+            title: 'Заказчик купил машину',
+            subtitle:
+                'Отметьте какую — заказчик подтвердит, и подбор закроется',
+            onTap: purchaseBusy ? null : onReportPurchase,
           ),
         // выход из подбора — только по правилу с сервера (can_release)
-        if (!viewerIsCustomer && order.canRelease)
-          CtaGhost(
-            label: 'Отказаться от подбора',
-            onPressed: releasing ? null : onRelease,
+        if (!viewerIsCustomer && order.canRelease) ...[
+          const SizedBox(height: 14),
+          ActionCard(
+            icon: Icons.close,
+            title: 'Отказаться от подбора',
+            subtitle:
+                'Готовые отчёты останутся у заказчика, начатые осмотры '
+                'отменятся',
+            danger: true,
+            onTap: releasing ? null : onRelease,
           ),
+        ],
       ],
     );
   }

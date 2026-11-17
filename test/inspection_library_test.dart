@@ -168,12 +168,12 @@ void main() {
   testWidgets('пустая библиотека — кнопки нет', (tester) async {
     await pump(tester);
     expect(find.text('Осмотреть новый вариант'), findsOneWidget);
-    expect(find.textContaining('Из моих осмотров'), findsNothing);
+    expect(find.text('Добавить уже осмотренную машину'), findsNothing);
   });
 
   testWidgets('заказчику кнопки нет', (tester) async {
     await pump(tester, library: [item()], viewerId: 1);
-    expect(find.textContaining('Из моих осмотров'), findsNothing);
+    expect(find.text('Добавить уже осмотренную машину'), findsNothing);
   });
 
   testWidgets('осмотр из библиотеки — кандидатом после подтверждения', (
@@ -181,9 +181,15 @@ void main() {
   ) async {
     final repo = await pump(tester, library: [item()]);
 
-    await tester.ensureVisible(find.text('Из моих осмотров · 1'));
-    await tester.tap(find.text('Из моих осмотров · 1'));
+    // карточка объясняет, что делает, — сколько машин и что без выезда
+    expect(
+      find.textContaining('1 машина за 30 дней — без нового выезда'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Добавить уже осмотренную машину'));
+    await tester.tap(find.text('Добавить уже осмотренную машину'));
     await tester.pumpAndSettle();
+    expect(find.text('Уже осмотренные машины'), findsOneWidget);
     expect(find.text('Toyota RAV4 2019'), findsOneWidget);
     expect(find.text('осмотрена 5 дней назад · Москва'), findsOneWidget);
     expect(find.text('67 000 км · ··· L98111'), findsOneWidget);
@@ -200,7 +206,7 @@ void main() {
     // кандидат в списке с давностью осмотра, библиотека опустела
     expect(find.text('Toyota RAV4 2019'), findsOneWidget);
     expect(find.text('осмотрена 5 дней назад'), findsOneWidget);
-    expect(find.textContaining('Из моих осмотров'), findsNothing);
+    expect(find.text('Добавить уже осмотренную машину'), findsNothing);
     final updated = await repo.fetchOrder(order.id);
     expect(updated.status, OrderStatus.inspecting);
     expect(updated.cars.single.fromLibrary, isTrue);
@@ -211,8 +217,8 @@ void main() {
   ) async {
     final repo = await pump(tester, library: [item()]);
 
-    await tester.ensureVisible(find.text('Из моих осмотров · 1'));
-    await tester.tap(find.text('Из моих осмотров · 1'));
+    await tester.ensureVisible(find.text('Добавить уже осмотренную машину'));
+    await tester.tap(find.text('Добавить уже осмотренную машину'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Toyota RAV4 2019'));
     await tester.pumpAndSettle();
@@ -221,6 +227,6 @@ void main() {
 
     expect(repo.lastAttachedInspectionId, isNull);
     expect((await repo.fetchOrder(order.id)).cars, isEmpty);
-    expect(find.text('Из моих осмотров · 1'), findsOneWidget);
+    expect(find.text('Добавить уже осмотренную машину'), findsOneWidget);
   });
 }

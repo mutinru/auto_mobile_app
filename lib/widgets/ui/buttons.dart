@@ -226,3 +226,95 @@ class NextStepButton extends StatelessWidget {
     );
   }
 }
+
+/// Карточка действия во всю ширину: иконка, название, строка «что будет» и
+/// стрелка. Для вторичных действий экрана, которые текстовой кнопкой
+/// ([CtaGhost]) терялись и не объясняли себя. [danger] — необратимое
+/// («Отказаться»): иконка и название цветом дефекта. [onTap] null — кнопка
+/// неактивна (идёт запрос).
+class ActionCard extends StatelessWidget {
+  const ActionCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final accent = danger ? c.statusDefect : c.text1;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1,
+        child: Material(
+          color: c.bg1,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(
+              color: danger ? c.statusDefect.withValues(alpha: 0.35) : c.line,
+            ),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: danger
+                          ? c.statusDefect.withValues(alpha: 0.12)
+                          : c.bg3,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(icon, size: 19, color: accent),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: danger ? c.defectText : c.text1,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.35,
+                            color: c.text2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right, size: 20, color: c.text3),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

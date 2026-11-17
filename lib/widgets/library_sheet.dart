@@ -20,10 +20,11 @@ Future<LibraryInspection?> pickFromLibrary(
   final picked = await showAppSheet<LibraryInspection>(
     context,
     (context) => SheetFrame(
-      title: 'Из моих осмотров',
+      title: 'Уже осмотренные машины',
       subtitle:
-          'Ваши осмотры за ${page.days} дней — добавьте машину без нового '
-          'выезда. Заказчик сразу увидит отчёт.',
+          'Ваши осмотры из других подборов за ${page.days} дней. Выберите '
+          'машину — она станет кандидатом без нового выезда, заказчик '
+          'сразу увидит отчёт.',
       children: [
         for (final item in page.items)
           _LibraryRow(
