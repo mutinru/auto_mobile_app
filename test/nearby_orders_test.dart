@@ -561,6 +561,38 @@ void main() {
       expect(filters.isAutoCity, isTrue);
     });
 
+    testWidgets('снятый город без заказов остаётся чипом — соседи на месте', (
+      tester,
+    ) async {
+      // Казань по GPS, а заказов в ней нет — в фасетах её нет
+      final location = _GatedHere((55.7963, 49.1088))..gate.complete();
+      final filters = storeFor(location);
+      await tester.pumpWidget(withGps(location, filters));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.tune));
+      await tester.pumpAndSettle();
+      final moscow = tester.getCenter(find.text('Москва'));
+
+      await tester.tap(find.text('Казань'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Казань'), findsOneWidget);
+      // чип на своём месте: подпись «по геопозиции» у заголовка ушла —
+      // строка ниже сдвинулась на пару пикселей, но не на чип
+      final after = tester.getCenter(find.text('Москва'));
+      expect(after.dx, moscow.dx);
+      expect((after.dy - moscow.dy).abs(), lessThan(5));
+      expect(find.text('по геопозиции'), findsNothing);
+
+      // передумал — Казань возвращается одним тапом
+      await tester.tap(find.text('Казань'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('по геопозиции'), findsOneWidget);
+    });
+
     testWidgets('город не определился — заметка и «Повторить»', (
       tester,
     ) async {

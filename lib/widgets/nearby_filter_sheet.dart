@@ -101,6 +101,13 @@ class _NearbyFilterSheetState extends State<_NearbyFilterSheet> {
   /// Номер запроса счётчика: поздний ответ на старый фильтр не нужен.
   int _countRequest = 0;
 
+  /// Города и марки, уже показанные чипами вне фасетов сервера: отмеченные
+  /// при открытии, город по GPS, добавленные через «Другой город…». Снятый
+  /// чип остаётся на месте — иначе соседи сдвигались бы под палец, а вернуть
+  /// город без заказов можно было бы только поиском.
+  late final Set<String> _shownCities = {...widget.initial.cities};
+  late final Set<String> _shownBrands = {...widget.initial.brands};
+
   /// Сортировка на число не влияет — по ней счётчик не переспрашиваем.
   String get _countKey => _filter.copyWith(sort: NearbySort.newest).toQuery();
   late String _countedKey;
@@ -157,6 +164,7 @@ class _NearbyFilterSheetState extends State<_NearbyFilterSheet> {
     setState(() {
       _locating = false;
       _gps = gps;
+      _shownCities.addAll(gps);
       _gpsFailed = gps.isEmpty;
       _gpsProblem = problem;
     });
@@ -175,7 +183,11 @@ class _NearbyFilterSheetState extends State<_NearbyFilterSheet> {
   }
 
   void _update(NearbyFilter next) {
-    setState(() => _filter = next);
+    setState(() {
+      _filter = next;
+      _shownCities.addAll(next.cities);
+      _shownBrands.addAll(next.brands);
+    });
     if (_countKey == _countedKey) return;
     _countedKey = _countKey;
     // цена меняется на каждый символ — спрашиваем, когда ввод затих
@@ -260,10 +272,10 @@ class _NearbyFilterSheetState extends State<_NearbyFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // сохранённый город может отсутствовать в текущей выдаче — всё равно
-    // показываем его, иначе снять такой фильтр было бы нечем
-    final cities = {...widget.cityOptions, ..._filter.cities}.toList()..sort();
-    final brands = {...widget.brandOptions, ..._filter.brands}.toList()..sort();
+    // город или марки может не быть в текущей выдаче — всё равно
+    // показываем, иначе снять такой фильтр было бы нечем ([_shownCities])
+    final cities = {...widget.cityOptions, ..._shownCities}.toList()..sort();
+    final brands = {...widget.brandOptions, ..._shownBrands}.toList()..sort();
     final count = _count;
     final work = context.colors.modeWork;
 
