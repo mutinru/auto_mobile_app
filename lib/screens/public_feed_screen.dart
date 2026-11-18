@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../data/public_feed_repository.dart';
+import '../data/showcase_demo.dart';
 import '../models/feed_card.dart';
 import '../models/order_status.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_theme.dart';
 import '../util/money.dart';
-import '../widgets/api_error.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/payment_parts.dart' show StatusNote;
 import 'public_order_screen.dart';
 
 /// Экран 01 из car-marketplace-experiment.html — «витрина».
-/// Работает до входа: показывает, что происходит в сервисе прямо сейчас.
+/// Работает до входа и показывает **вымышленный пример** ([ShowcaseDemo]):
+/// реальные заказы и исполнители гостю не видны. Пометку «пример» на
+/// ленте и карточках не убирай.
 class PublicFeedScreen extends StatefulWidget {
   const PublicFeedScreen({
     super.key,
@@ -30,41 +31,8 @@ class PublicFeedScreen extends StatefulWidget {
 }
 
 class _PublicFeedScreenState extends State<PublicFeedScreen> {
-  final _repository = PublicFeedRepository();
-
-  FeedStats? _stats;
-  List<FeedCard> _cards = const [];
-  bool _loading = true;
-  String? _error;
+  final List<FeedCard> _cards = ShowcaseDemo.cards();
   int _tab = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final (stats, cards) = await _repository.fetchFeed();
-      if (!mounted) return;
-      setState(() {
-        _stats = stats;
-        _cards = cards;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = apiErrorText(e);
-        _loading = false;
-      });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,79 +47,42 @@ class _PublicFeedScreenState extends State<PublicFeedScreen> {
         child: Column(
           children: [
             DetailHead(
-              title: 'Что происходит сейчас',
-              eyebrow: 'без регистрации',
+              title: 'Как это работает',
+              eyebrow: 'пример · без регистрации',
               // витрина открывается поверх вопроса о намерении — стрелка
               // возвращает к нему
               onBack: backIfCanPop(context),
             ),
-            // .feed-stats
-            if (_stats != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
-                child: Row(
-                  children: [
-                    _FStat('${_stats!.completed}', 'заказов выполнено'),
-                    const SizedBox(width: 8),
-                    _FStat(
-                      '${_stats!.inProgress}',
-                      'в работе сейчас',
-                      color: context.colors.statusProgress,
-                    ),
-                    const SizedBox(width: 8),
-                    _FStat(
-                      '${_stats!.inspections}',
-                      'осмотров проведено',
-                      color: context.colors.statusDone,
-                    ),
-                  ],
-                ),
-              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(22, 0, 22, 14),
+              child: ShowcaseNotice(),
+            ),
             AppToggle(
               labels: const ['Все', 'В работе', 'Выполнены'],
               activeIndex: _tab,
               onChanged: (i) => setState(() => _tab = i),
             ),
             Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(22),
-                        child: Text(
-                          'Не удалось загрузить ленту:\n$_error',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: context.colors.text3,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    )
-                  : visible.isEmpty
+              child: visible.isEmpty
                   ? Center(
                       child: Text(
-                        'Пока ничего не происходит',
+                        'Здесь пока пусто',
                         style: TextStyle(
                           color: context.colors.text3,
                           fontSize: 12,
                         ),
                       ),
                     )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(22, 4, 22, 18),
-                        itemCount: visible.length,
-                        itemBuilder: (context, i) => _FeedCardView(
-                          card: visible[i],
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => PublicOrderScreen(
-                                orderId: visible[i].id,
-                                onRepeatSelection: widget.onRepeatSelection,
-                              ),
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(22, 4, 22, 18),
+                      itemCount: visible.length,
+                      itemBuilder: (context, i) => _FeedCardView(
+                        card: visible[i],
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PublicOrderScreen(
+                              orderId: visible[i].id,
+                              onRepeatSelection: widget.onRepeatSelection,
                             ),
                           ),
                         ),
@@ -172,7 +103,12 @@ class _PublicFeedScreenState extends State<PublicFeedScreen> {
                   ),
                   const SizedBox(height: 9),
                   Text(
-                    'Вход по номеру телефона · бесплатно, оплата только за результат',
+                    // как в оферте (пп. 4.2–4.3): удержание, списание по
+                    // факту оказания услуги; цены — только с сервера, здесь
+                    // без цифр
+                    'Вход по номеру телефона — бесплатно. Цена размещения '
+                    'видна до оплаты, а деньги списываются, только когда '
+                    'услуга оказана.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 10.5,
@@ -190,46 +126,18 @@ class _PublicFeedScreenState extends State<PublicFeedScreen> {
   }
 }
 
-/// .fstat
-class _FStat extends StatelessWidget {
-  const _FStat(this.value, this.caption, {this.color});
-
-  final String value;
-  final String caption;
-  final Color? color;
+/// Плашка «это пример» над витриной и на карточке примера: всё в ней
+/// вымышлено ([ShowcaseDemo]), и человек должен это видеть.
+class ShowcaseNotice extends StatelessWidget {
+  const ShowcaseNotice({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-        decoration: BoxDecoration(
-          color: context.colors.bg1,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontFamily: AppTheme.monoFamily,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.34,
-                color: color == null
-                    ? context.colors.text1
-                    : context.colors.textFor(color!),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              caption,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 9.5, color: context.colors.text3),
-            ),
-          ],
-        ),
-      ),
+    return const StatusNote(
+      icon: Icons.info_outline_rounded,
+      text:
+          'Это пример: так выглядит работа сервиса. Заказы и исполнители '
+          'вымышлены.',
     );
   }
 }
@@ -268,6 +176,7 @@ class _FeedCardView extends StatelessWidget {
                       ? context.colors.statusDone
                       : card.status.pillColor(context.colors),
                 ),
+                const Pill('Пример'),
               ],
             ),
             const SizedBox(height: 10),
@@ -316,10 +225,7 @@ class _FeedCardView extends StatelessWidget {
               const SizedBox(height: 11),
               Row(
                 children: [
-                  Avatar(
-                    initialsOf(card.executorName!),
-                    url: card.executorAvatarUrl,
-                  ),
+                  Avatar(initialsOf(card.executorName!)),
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text.rich(

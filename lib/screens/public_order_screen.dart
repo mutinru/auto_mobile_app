@@ -2,17 +2,17 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import '../data/public_feed_repository.dart';
+import '../data/showcase_demo.dart';
 import '../models/order_status.dart';
 import '../models/public_order.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../util/money.dart';
-import '../widgets/api_error.dart';
 import '../widgets/app_ui.dart';
+import 'public_feed_screen.dart' show ShowcaseNotice;
 
 /// Экран 02 из car-marketplace-experiment.html — «заказ · открытый просмотр».
-/// Ход работы виден всем, фото и контакты закрыты до входа.
+/// Пример из витрины ([ShowcaseDemo]): вымышлен и помечен как пример.
 class PublicOrderScreen extends StatefulWidget {
   const PublicOrderScreen({
     super.key,
@@ -30,34 +30,7 @@ class PublicOrderScreen extends StatefulWidget {
 }
 
 class _PublicOrderScreenState extends State<PublicOrderScreen> {
-  final _repository = PublicFeedRepository();
-
-  PublicOrder? _order;
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final order = await _repository.fetchOrder(widget.orderId);
-      if (!mounted) return;
-      setState(() {
-        _order = order;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = apiErrorText(e);
-        _loading = false;
-      });
-    }
-  }
+  late final PublicOrder? _order = ShowcaseDemo.order(widget.orderId);
 
   @override
   Widget build(BuildContext context) {
@@ -70,28 +43,22 @@ class _PublicOrderScreenState extends State<PublicOrderScreen> {
             DetailHead(
               title: order?.car ?? 'Заказ',
               eyebrow: order != null
-                  ? 'заказ #${order.id} · ${order.status.label}'
+                  ? 'пример заказа · ${order.status.label}'
                   : null,
               onBack: () => Navigator.of(context).pop(),
             ),
             Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
+              child: order == null
                   ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(22),
-                        child: Text(
-                          'Не удалось загрузить заказ:\n$_error',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: context.colors.text3,
-                            fontSize: 12,
-                          ),
+                      child: Text(
+                        'Пример не найден',
+                        style: TextStyle(
+                          color: context.colors.text3,
+                          fontSize: 12,
                         ),
                       ),
                     )
-                  : _body(order!),
+                  : _body(order),
             ),
             // .join-bar
             Container(
@@ -129,6 +96,8 @@ class _PublicOrderScreenState extends State<PublicOrderScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 4, 22, 18),
       children: [
+        const ShowcaseNotice(),
+        const SizedBox(height: 14),
         // .hero-block
         Container(
           padding: const EdgeInsets.all(16),
@@ -213,7 +182,7 @@ class _PublicOrderScreenState extends State<PublicOrderScreen> {
           ),
 
         const SizedBox(height: 22),
-        const SectionHead('Фото осмотра', extra: 'после входа'),
+        const SectionHead('Фото осмотра', extra: 'у заказчика'),
         // .locked — размытая заглушка вместо фото
         Stack(
           alignment: Alignment.center,
@@ -267,7 +236,7 @@ class _PublicOrderScreenState extends State<PublicOrderScreen> {
                 ),
                 const SizedBox(height: 7),
                 Text(
-                  'Полный отчёт и фото — после входа',
+                  'Фото и полный отчёт видит только заказчик',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: context.colors.text2,
@@ -291,11 +260,7 @@ class _PublicOrderScreenState extends State<PublicOrderScreen> {
             ),
             child: Row(
               children: [
-                Avatar(
-                  initialsOf(order.executorName!),
-                  size: 54,
-                  url: order.executorAvatarUrl,
-                ),
+                Avatar(initialsOf(order.executorName!), size: 54),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

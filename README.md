@@ -143,7 +143,8 @@ fonts/        Inter и JetBrains Mono, зашиты чтобы не зависе
 таймаут экраны показывают как «Нет связи». Над ним `ApiClient` — базовый
 адрес, bearer-токен из `AuthService`, разбор JSON, 401; загрузки фото, аудио,
 VIN и вложений чата — `ApiClient.multipart`. Напрямую транспортом пользуются
-только `AuthService` и гостевая витрина.
+только `AuthService`. Гостевая витрина («Просто посмотрю») в сеть не ходит:
+это вымышленный пример из `lib/data/showcase_demo.dart`, помеченный «Пример».
 
 Каждая мутация `ApiClient` (POST/PUT/PATCH/DELETE и `multipart`) несёт
 `Idempotency-Key` (ревью №17, `lib/data/idempotency_keys.dart`). Ключ выдаётся

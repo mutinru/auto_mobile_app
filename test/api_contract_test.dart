@@ -21,7 +21,6 @@ import 'package:auto_podbor_mobile/data/auth_service.dart';
 import 'package:auto_podbor_mobile/data/inspection_cache.dart';
 import 'package:auto_podbor_mobile/data/legal_repository.dart';
 import 'package:auto_podbor_mobile/models/legal_text.dart';
-import 'package:auto_podbor_mobile/data/public_feed_repository.dart';
 import 'package:auto_podbor_mobile/models/notification_type.dart';
 import 'package:auto_podbor_mobile/models/order.dart';
 import 'package:auto_podbor_mobile/models/order_action.dart';
@@ -70,8 +69,6 @@ void main() {
     'payments',
     'verification',
     'reviews',
-    'public_feed',
-    'public_order',
   };
   final printed = <String>[];
   late DebugPrintCallback savedPrint;
@@ -496,19 +493,6 @@ void main() {
         () => ApiReviewRepository(client()).fetchExecutorReviews(userId),
       );
       expect(page.items, hasLength(dataList('reviews').length));
-    });
-  });
-
-  group('витрина', () {
-    test('public_feed и public_order', () async {
-      final repo = PublicFeedRepository();
-      final (stats, cards) = await serve(['public_feed'], repo.fetchFeed);
-      expect(cards, hasLength(dataList('public_feed').length));
-      expect(stats.completed, isNotNull);
-
-      final id = (body('public_order')['data'] as Map)['id'] as int;
-      final order = await serve(['public_order'], () => repo.fetchOrder(id));
-      expect(order.id, id);
     });
   });
 }
