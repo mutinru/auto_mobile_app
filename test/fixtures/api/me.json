@@ -30,6 +30,11 @@
                     "selection",
                     "inspection"
                 ]
+            },
+            "legal": {
+                "accepted_version": "2026-11-13",
+                "current_version": "2026-11-13",
+                "needs_acceptance": false
             }
         }
     }

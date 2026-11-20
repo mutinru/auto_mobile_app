@@ -94,6 +94,29 @@ class AuthService extends ChangeNotifier {
   String? get token => _token;
   CurrentUser? get user => _user;
 
+  /// Профиль с сервера: заодно — принята ли текущая редакция документов.
+  /// Ответ без `legal` (старый сервер, моки) прежнего знания не меняет.
+  void _setUser(CurrentUser user) {
+    _user = user;
+    final legal = user.legal;
+    if (legal != null) _legalRequired = legal.needsAcceptance;
+  }
+
+  bool _legalRequired = false;
+
+  /// Вышла новая редакция документов, а вошедший её не принял (`legal` в
+  /// GET /me или ответ 428 на мутацию). Пока true, корень держит поверх
+  /// стека экран «Условия изменились»; снимает его профиль с принятой
+  /// редакцией (`POST /me/legal-consent` → [applyUser]) или конец сессии.
+  bool get needsLegalAcceptance => _token != null && _legalRequired;
+
+  /// Сервер ответил 428 `legal_consent_required` — зовёт [ApiClient].
+  void requireLegalAcceptance() {
+    if (_token == null || _legalRequired) return;
+    _legalRequired = true;
+    notifyListeners();
+  }
+
   /// Перечитать /me: рейтинг исполнителя меняется, пока приложение открыто
   /// (заказчики оставляют отзывы). Ошибку глотаем — в профиле останется
   /// прежний пользователь.
@@ -112,7 +135,7 @@ class AuthService extends ChangeNotifier {
   /// Тесты профиля работают без сети и токена.
   @visibleForTesting
   void debugSetUser(CurrentUser user) {
-    _user = user;
+    _setUser(user);
     notifyListeners();
   }
 
@@ -141,6 +164,7 @@ class AuthService extends ChangeNotifier {
     if (_token == null) return;
     _token = null;
     _user = null;
+    _legalRequired = false;
     _sessionExpired = true;
     notifyListeners();
     // хранилище недоступно в тестах и может сбоить — сессия в памяти
@@ -222,7 +246,7 @@ class AuthService extends ChangeNotifier {
     );
     if (response.statusCode != 200) return response.statusCode;
     final body = jsonDecode(response.body) as Map<String, dynamic>;
-    _user = CurrentUser.fromJson(body['data'] as Map<String, dynamic>);
+    _setUser(CurrentUser.fromJson(body['data'] as Map<String, dynamic>));
     return response.statusCode;
   }
 
@@ -231,7 +255,7 @@ class AuthService extends ChangeNotifier {
   /// после выхода, вернул бы на экран профиль вышедшего.
   void applyUser(CurrentUser user) {
     if (_token == null) return;
-    _user = user;
+    _setUser(user);
     notifyListeners();
   }
 
@@ -241,6 +265,7 @@ class AuthService extends ChangeNotifier {
   Future<void> endSession() async {
     _token = null;
     _user = null;
+    _legalRequired = false;
     notifyListeners();
     // хранилище может сбоить — сессия в памяти уже стёрта
     await _storage.delete(key: _tokenKey).catchError((_) {});
@@ -254,6 +279,7 @@ class AuthService extends ChangeNotifier {
     final token = _token;
     _token = null;
     _user = null;
+    _legalRequired = false;
     if (token != null) await _addPendingLogout(token);
     // хранилище может сбоить — сессия в памяти уже стёрта
     await _storage.delete(key: _tokenKey).catchError((_) {});

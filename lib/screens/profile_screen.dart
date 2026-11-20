@@ -4,7 +4,7 @@ import '../data/auth_service.dart';
 import '../data/profile_repository.dart';
 import '../state/order_store.dart';
 import '../state/verification_status.dart';
-import '../theme/app_colors.dart';
+import '../widgets/account_confirm.dart';
 import '../widgets/api_error.dart';
 import '../widgets/app_ui.dart';
 import 'profile/account_rows.dart';
@@ -69,63 +69,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     widget.verification.ensureLoaded();
   }
 
-  /// Подтверждение опасного действия: «Отмена» или [action] цветом дефекта.
-  Future<bool> _confirm({
-    required String title,
-    required String text,
-    required String action,
-  }) async {
-    final c = context.colors;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: c.bg1,
-        title: Text(title, style: TextStyle(color: c.text1, fontSize: 17)),
-        content: Text(text, style: TextStyle(color: c.text2, fontSize: 13.5)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text('Отмена', style: TextStyle(color: c.text2)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(
-              action,
-              style: TextStyle(
-                color: c.defectText,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
-  }
-
-  /// Выход — с подтверждением: строка стоит в конце списка, задеть её
-  /// случайно при прокрутке легко.
+  /// Выход — с подтверждением: строка стоит в конце списка.
   Future<void> _confirmLogout() async {
-    final ok = await _confirm(
-      title: 'Выйти из аккаунта?',
-      text: 'Чтобы вернуться, понадобится код из Telegram или звонка.',
-      action: 'Выйти',
-    );
-    if (ok) await widget.onLogout();
+    if (await confirmLogout(context)) await widget.onLogout();
   }
 
-  /// Удаление аккаунта — с подтверждением: оно необратимо. Google Play
-  /// требует эту кнопку в приложении; что удаляется — решает сервер
-  /// (AccountDeletion), текст диалога пересказывает его правило.
+  /// Удаление аккаунта — с подтверждением ([confirmDeleteAccount]).
   Future<void> _confirmDeleteAccount() async {
-    final ok = await _confirm(
-      title: 'Удалить аккаунт?',
-      text:
-          'Имя, телефон, фото и реквизиты будут удалены без возможности '
-          'восстановления. Завершённые заказы, отчёты и отзывы останутся '
-          'без вашего имени. Открытые заказы без исполнителя отменятся.',
-      action: 'Удалить',
-    );
+    final ok = await confirmDeleteAccount(context);
     if (!ok || !mounted) return;
 
     setState(() => _deleting = true);

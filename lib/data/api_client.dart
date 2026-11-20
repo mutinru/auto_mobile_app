@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
+import '../models/legal_acceptance.dart';
 import 'api_exception.dart';
 import 'auth_service.dart';
 import 'http_transport.dart';
@@ -31,10 +32,23 @@ class ApiClient {
     if (_auth.token != null) 'Authorization': 'Bearer ${_auth.token}',
   };
 
-  /// Ошибка ответа; на 401 заодно стирает сессию — корень уведёт на вход.
+  /// Ошибка ответа; на 401 заодно стирает сессию — корень уведёт на вход,
+  /// на 428 `legal_consent_required` — корень покажет «Условия изменились».
   ApiException failure(int statusCode, String body) {
     if (statusCode == 401) _auth.expireSession();
+    if (statusCode == 428 && _isLegalConsentRequired(body)) {
+      _auth.requireLegalAcceptance();
+    }
     return ApiException(statusCode, body);
+  }
+
+  static bool _isLegalConsentRequired(String body) {
+    try {
+      final json = jsonDecode(body);
+      return json is Map && json['code'] == LegalAcceptance.requiredCode;
+    } catch (_) {
+      return false;
+    }
   }
 
   Uri _uri(String path) => Uri.parse('${ApiConfig.baseUrl}$path');

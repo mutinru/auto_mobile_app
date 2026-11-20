@@ -1,0 +1,13 @@
+{
+    "request": {
+        "method": "PATCH",
+        "path": "/api/me",
+        "as": "executor"
+    },
+    "status": 428,
+    "body": {
+        "message": "Условия сервиса изменились. Примите новую редакцию, чтобы продолжить.",
+        "code": "legal_consent_required",
+        "current_version": "2026-12-01"
+    }
+}

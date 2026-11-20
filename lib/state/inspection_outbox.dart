@@ -446,7 +446,11 @@ class InspectionOutbox extends ChangeNotifier {
     if (isNetworkError(e)) return const _Retry();
     if (e is ApiException) {
       final status = e.statusCode;
-      if (status == 401 || status == 426) return const _Pause();
+      // 428 — не принята новая редакция документов: после «Принимаю»
+      // очередь продолжит (main.dart), отказом это не считается
+      if (status == 401 || status == 426 || status == 428) {
+        return const _Pause();
+      }
       if (status == 408 || status == 429 || status >= 500) {
         return const _Retry();
       }

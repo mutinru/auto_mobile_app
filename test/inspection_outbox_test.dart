@@ -30,6 +30,9 @@ class _Server extends MockInspectionRepository {
   /// Отказ (422) на оценку — например, отчёт уже заморожен.
   bool rejectConditions = false;
 
+  /// Новая редакция документов не принята — сервер отвечает 428 на всё.
+  bool legalRequired = false;
+
   /// Фото сохраняется, но ответ теряется (тайм-аут) — один раз.
   bool loseNextPhotoResponse = false;
 
@@ -46,6 +49,9 @@ class _Server extends MockInspectionRepository {
 
   Future<void> _net(String call) async {
     if (offline) throw http.ClientException('no network');
+    if (legalRequired) {
+      throw ApiException(428, '{"code":"legal_consent_required"}');
+    }
     calls.add(call);
   }
 
@@ -253,6 +259,32 @@ void main() {
       expect(store.pendingCount, 0);
       expect(store.panelById(hood).condition, isNull);
       expect(messages, ['Не сохранилось: Капот — Отчёт уже у заказчика']);
+    },
+  );
+
+  test(
+    'не принята новая редакция (428): очередь на паузе, фото не потеряно',
+    () async {
+      final server = _Server()..legalRequired = true;
+      final outbox = (await registry(server)).forInspection(1);
+      final store = await openStore(server, outbox);
+      final messages = <String>[];
+      store.rejections.listen(messages.add);
+
+      await store.uploadPhoto(fender, photoFile('l').path);
+      await pumpEventQueue();
+
+      expect(outbox.state, OutboxState.paused);
+      expect(store.pendingCount, 1);
+      expect(messages, isEmpty, reason: '428 — не отказ');
+
+      // «Принимаю» — main.dart зовёт flushAll
+      server.legalRequired = false;
+      await outbox.flush();
+
+      expect(server.calls, ['photo $fender']);
+      expect(store.pendingCount, 0);
+      expect(store.panelById(fender).photos, hasLength(1));
     },
   );
 

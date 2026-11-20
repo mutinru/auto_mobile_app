@@ -38,6 +38,12 @@ class ProfileRepository {
     CurrentUser.fromJson(json['data'] as Map<String, dynamic>),
   );
 
+  /// Принять текущую редакцию документов (POST /me/legal-consent) — экран
+  /// «Условия изменились». Какую редакцию принял человек, сервер решает сам;
+  /// ответ — профиль с `legal.needs_acceptance = false`.
+  Future<void> acceptLegal() async =>
+      _apply(await _client.post('/me/legal-consent'));
+
   /// Сменить имя (PATCH /me).
   Future<void> updateName(String name) async =>
       _apply(await _client.patch('/me', {'name': name}));

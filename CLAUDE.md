@@ -160,6 +160,18 @@ README перечисляет ограничения приложения; зд�
   протухшая сессия снова станет тупиком. Уводит на вход корень (`_RootGateState._onAuthChanged`), не
   экран. И наоборот: **стирать сессию — только на 401**. Нет сети, таймаут или
   5xx — не повод (502 во время выкатки разлогинил бы всех).
+- **428 `legal_consent_required` — не принята новая редакция документов.**
+  `ApiClient.failure` (как с 401) зовёт `AuthService.requireLegalAcceptance()`,
+  флаг ещё ставит `legal.needs_acceptance` из `/me`; пока
+  `needsLegalAcceptance`, `_RootGate._syncLegalGate` держит поверх стека
+  `LegalUpdateScreen` (маршрут, не подмена навигатора — идущий осмотр под ним
+  жив), пуш-тапы откладывает. Снимает его только профиль с принятой редакцией
+  (`ProfileRepository.acceptLegal` → `applyUser`) или конец сессии. Очередь
+  осмотра на 428 встаёт на паузу (не отказ — иначе снимки пропадут), после
+  принятия `main.dart` зовёт `flushAll`. Код — зеркало
+  `RequireLegalConsent::CODE` (`LegalAcceptance.requiredCode`); 428 — не
+  повод стирать сессию. Тексты подтверждений выхода и удаления — общие
+  (`widgets/account_confirm.dart`) у профиля и этого экрана.
 - **Вошёл — не значит есть `auth.user`.** После офлайн-старта токен есть, а
   профиля нет, пока `ApiClient` не догрузит его через `ensureUser()`. Читай
   `auth.user?.id`, не `auth.user!`; запрос мимо `ApiClient` профиль не поднимет.

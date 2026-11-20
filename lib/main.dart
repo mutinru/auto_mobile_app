@@ -18,6 +18,7 @@ import 'data/api_inspection_repository.dart';
 import 'data/app_build.dart';
 import 'data/idempotency_keys.dart';
 import 'data/inspection_cache.dart';
+import 'data/legal_repository.dart';
 import 'data/auth_service.dart';
 import 'data/car_catalog_repository.dart';
 import 'data/city_repository.dart';
@@ -31,6 +32,7 @@ import 'navigation/section_nav.dart';
 import 'push/auto_push_messaging.dart';
 import 'push/push_service.dart';
 import 'screens/intent_screen.dart';
+import 'screens/legal_update_screen.dart';
 import 'screens/my_orders_screen.dart';
 import 'screens/nearby_orders_screen.dart';
 import 'screens/new_inspection_screen.dart';
@@ -109,10 +111,14 @@ Future<void> main() async {
   await outboxes.init();
   InspectionOutboxes.instance = outboxes;
   var signedIn = false;
+  var legalPending = false;
   void onAuth() {
     final now = auth.isAuthenticated && !auth.isRestoring;
     if (now && !signedIn) unawaited(outboxes.resumeAll());
     signedIn = now;
+    // приняли новую редакцию — очереди, вставшие на 428, продолжают
+    if (legalPending && !auth.needsLegalAcceptance && now) outboxes.flushAll();
+    legalPending = auth.needsLegalAcceptance;
   }
 
   auth.addListener(onAuth);
@@ -277,15 +283,66 @@ class _RootGateState extends State<_RootGate> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _openLastSection();
+        // «Условия изменились» — поверх дома, а не под ним
+        _started = true;
+        _syncLegalGate();
         if (tap != null) _openPush(tap);
       });
     });
     _auth.addListener(_onAuthChanged);
     _auth.addListener(_warmUpCity);
+    _auth.addListener(_syncLegalGate);
     _pushTaps = widget.push?.taps.listen(_openPush);
   }
 
   StreamSubscription<PushTarget>? _pushTaps;
+
+  /// Дом после запуска уже открыт: раньше экран новой редакции не ставим,
+  /// иначе дом лёг бы поверх него.
+  bool _started = false;
+
+  /// «Условия изменились» поверх стека, пока [AuthService.needsLegalAcceptance].
+  Route<void>? _legalRoute;
+
+  /// Пуш, тапнутый, пока редакция не принята: откроется после «Принимаю».
+  PushTarget? _deferredPush;
+
+  late final _legalTexts = ApiLegalRepository(ApiClient(_auth));
+
+  /// Экран новой редакции документов: маршрут поверх стека, а не подмена
+  /// навигатора (как у [UpdateGate]) — идущий осмотр под ним не теряется.
+  /// Снимается, когда редакция принята или сессии больше нет. Ставится в
+  /// микрозадаче: уведомление сессии может прийти посреди сборки.
+  void _syncLegalGate() {
+    if (!_started) return;
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      final needed = _auth.needsLegalAcceptance;
+      final route = _legalRoute;
+      if (needed && route == null) {
+        final pushed = MaterialPageRoute<void>(
+          builder: (_) => LegalUpdateScreen(
+            repository: _legalTexts,
+            edition: _auth.user?.legal?.currentVersion,
+            onAccept: () => ProfileRepository.of(_auth).acceptLegal(),
+            onLogout: _logout,
+            onDeleteAccount: _deleteAccount,
+          ),
+        );
+        _legalRoute = pushed;
+        Navigator.of(context).push(pushed).whenComplete(() {
+          if (_legalRoute == pushed) _legalRoute = null;
+        });
+      } else if (!needed && route != null) {
+        _legalRoute = null;
+        // выход и удаление уже сняли его вместе со стеком (SectionNav.reset)
+        if (route.isActive) Navigator.of(context).removeRoute(route);
+        final push = _deferredPush;
+        _deferredPush = null;
+        if (push != null && _auth.isAuthenticated) _openPush(push);
+      }
+    });
+  }
 
   /// Прогрев уже запущен в этой сессии входа — [AuthService] уведомляет
   /// часто (профиль, выход), второй раз GPS не дёргаем.
@@ -311,6 +368,7 @@ class _RootGateState extends State<_RootGate> {
     _pushTaps?.cancel();
     _auth.removeListener(_onAuthChanged);
     _auth.removeListener(_warmUpCity);
+    _auth.removeListener(_syncLegalGate);
     _orders.dispose();
     super.dispose();
   }
@@ -320,6 +378,10 @@ class _RootGateState extends State<_RootGate> {
   /// шторке) — ничего: заказ без токена не открыть.
   Future<void> _openPush(PushTarget target) async {
     if (!mounted || !_auth.isAuthenticated || _auth.isRestoring) return;
+    if (_auth.needsLegalAcceptance) {
+      _deferredPush = target;
+      return;
+    }
     switch (target) {
       case SupportChatTarget():
         final scope = SupportChatScope.maybeOf(context);

@@ -13,6 +13,7 @@ import 'package:auto_podbor_mobile/data/api_payment_repository.dart';
 import 'package:auto_podbor_mobile/data/api_config_repository.dart';
 import 'package:auto_podbor_mobile/data/api_chat_repository.dart';
 import 'package:auto_podbor_mobile/data/api_client.dart';
+import 'package:auto_podbor_mobile/data/api_exception.dart';
 import 'package:auto_podbor_mobile/data/api_inspection_repository.dart';
 import 'package:auto_podbor_mobile/data/api_notification_repository.dart';
 import 'package:auto_podbor_mobile/data/api_order_repository.dart';
@@ -45,6 +46,7 @@ void main() {
   /// строки здесь (и проверки разбора) роняет тест «реестр».
   const registry = {
     'me',
+    'legal_consent_required',
     'phone_code_sent',
     'orders_mine_active',
     'orders_mine_finished',
@@ -173,7 +175,27 @@ void main() {
         me.assignedFinishedCount,
         (body('me')['data'] as Map)['assigned_finished_count'],
       );
+      expect(me.legal, isNotNull);
+      expect(me.legal!.currentVersion, isNotEmpty);
+      expect(me.legal!.needsAcceptance, isFalse);
+      expect(auth.needsLegalAcceptance, isFalse);
     });
+
+    test(
+      'legal_consent_required — 428 открывает экран новой редакции',
+      () async {
+        final auth = signedIn();
+        final error = await serve(
+          ['legal_consent_required'],
+          () => ApiClient(auth)
+              .patch('/me', {'name': 'Максим К.'})
+              .then<Object?>((_) => null, onError: (Object e) => e),
+        );
+        expect(error, isA<ApiException>());
+        expect((error as ApiException).statusCode, 428);
+        expect(auth.needsLegalAcceptance, isTrue);
+      },
+    );
 
     test('phone_code_sent — код отправлен', () async {
       final sent = await serve(

@@ -1,4 +1,5 @@
 import 'inspection_panel.dart' show mediaUrl;
+import 'legal_acceptance.dart';
 import 'notification_category.dart';
 import 'order_alerts.dart';
 import 'payout.dart';
@@ -21,6 +22,7 @@ class CurrentUser {
     this.payout,
     this.pushMuted = const {},
     this.orderAlerts = const OrderAlerts(),
+    this.legal,
   });
 
   final int id;
@@ -58,6 +60,9 @@ class CurrentUser {
 
   /// Подписка на новые заказы по городам (PUT /me/order-alerts).
   final OrderAlerts orderAlerts;
+
+  /// Принята ли текущая редакция документов; null — сервер не прислал.
+  final LegalAcceptance? legal;
 
   /// Тот же пользователь в форме, которую понимают ExecutorStats и экран
   /// отзывов.
@@ -115,5 +120,8 @@ class CurrentUser {
     orderAlerts: OrderAlerts.fromJson(
       json['order_alerts'] as Map<String, dynamic>?,
     ),
+    legal: json['legal'] != null
+        ? LegalAcceptance.fromJson(json['legal'] as Map<String, dynamic>)
+        : null,
   );
 }
