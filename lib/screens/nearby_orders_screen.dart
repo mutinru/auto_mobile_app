@@ -196,7 +196,8 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
         order.executorAccess == ExecutorAccessState.pack;
     if (!paid) return;
     await widget.auth?.refreshUser();
-    if (mounted) await _feed.reload();
+    // тот же фильтр — _feed.reload() запрос пропустит; перечитываем как «потянуть»
+    if (mounted) await widget.store.loadAvailableOrders();
   }
 
   /// Что спишется, если заказчик выберет: состояние заказа считает сервер
@@ -345,15 +346,19 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
           else if (gate == null && verification.error != null)
             VerificationRetry(onRetry: verification.refresh),
           // платные заказы без доступа — одна плашка над лентой, а не только значки
+          // остаток есть, но весь занят ждущими откликами (резерв сервера) —
+          // другой текст: новое место освободит выбор или отзыв отклика
           if (store.availableLocked > 0)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: ActionCard(
                 icon: Icons.lock_outline,
                 title: 'Заказы по подписке · Тарифы',
-                subtitle:
-                    '${counted(store.availableLocked, 'заказ', 'заказа', 'заказов')} '
-                    'в платных городах — откликнуться можно по подписке или пакету',
+                subtitle: (auth?.user?.executorAccess?.reserved ?? 0) > 0
+                    ? 'Все ваши заказы заняты откликами — дождитесь выбора, '
+                          'отзовите отклик или пополните пакет'
+                    : '${counted(store.availableLocked, 'заказ', 'заказа', 'заказов')} '
+                          'в платных городах — откликнуться можно по подписке или пакету',
                 onTap: _openAccess,
               ),
             ),
@@ -387,7 +392,8 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
                 userName: order.customer.name,
                 complaintSubject: ComplaintSubject.order,
                 complaintId: order.id,
-                onBlocked: _feed.reload,
+                // тот же фильтр — _feed.reload() запрос пропустил бы
+                onBlocked: () => widget.store.loadAvailableOrders(),
               ),
             ),
           // подписка на города фильтра — под пустой лентой и в конце списка

@@ -201,6 +201,14 @@ void main() {
         ),
         '40 мин',
       );
+      // минута, округлённая вверх, переходит в час, а не «23 ч 60 мин»
+      expect(
+        DeadlineCountdown.remainingLabel(
+          now.add(const Duration(hours: 23, minutes: 59, seconds: 30)),
+          now,
+        ),
+        '24 ч 00 мин',
+      );
       expect(
         DeadlineCountdown.remainingLabel(
           now.subtract(const Duration(minutes: 1)),

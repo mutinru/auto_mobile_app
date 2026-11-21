@@ -20,9 +20,11 @@ class DeadlineCountdown extends StatefulWidget {
   static String? remainingLabel(DateTime deadline, DateTime now) {
     final left = deadline.difference(now);
     if (left.isNegative || left == Duration.zero) return null;
-    final hours = left.inHours;
-    // округляем вверх: «0 мин» при оставшихся 40 секундах читается как «уже всё»
-    final minutes = (left.inSeconds - hours * 3600 + 59) ~/ 60;
+    // округляем вверх: «0 мин» при оставшихся 40 секундах читается как «уже всё».
+    // Минуты — от всего остатка, иначе 23:59:30 стало бы «23 ч 60 мин»
+    final total = (left.inSeconds + 59) ~/ 60;
+    final hours = total ~/ 60;
+    final minutes = total % 60;
     if (hours == 0) return '$minutes мин';
     return '$hours ч ${minutes.toString().padLeft(2, '0')} мин';
   }

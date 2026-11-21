@@ -31,12 +31,16 @@ class _LockedFeed extends MockOrderRepository {
 
   final ExecutorAccessState state;
 
+  /// Сколько раз лента запрашивалась — перечитывание после резерва.
+  int fetches = 0;
+
   @override
   Future<AvailablePage> fetchAvailableOrders({
     NearbyFilter filter = const NearbyFilter(),
     bool fewResponses = false,
     int page = 1,
   }) async {
+    fetches++;
     final p = await super.fetchAvailableOrders(
       filter: filter,
       fewResponses: fewResponses,
@@ -262,5 +266,37 @@ void main() {
           .status,
       OrderResponseStatus.withdrawn,
     );
+  });
+
+  testWidgets('отзыв отклика на платный заказ перечитывает ленту', (
+    tester,
+  ) async {
+    // тот же фильтр: обычный reload() ленты запрос пропустил бы, а значки
+    // остальных карточек (резерв) считает сервер
+    final repo = _LockedFeed(ExecutorAccessState.trial);
+    final first = (await repo.fetchAvailableOrders()).items.first;
+    await repo.respondToOrder(first.id, proposedPrice: 3000);
+    repo.fetches = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: NearbyOrdersScreen(
+          store: mockStore(orders: repo),
+          verification: VerificationStatus(
+            MockVerificationRepository(passed: 4, required: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = repo.fetches;
+
+    await tester.tap(find.text('Вы откликнулись · отозвать'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Отозвать'));
+    await tester.pumpAndSettle();
+
+    expect(repo.fetches, before + 1);
   });
 }
