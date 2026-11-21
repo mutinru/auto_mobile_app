@@ -400,60 +400,66 @@ class _PanelReportSheet extends StatelessWidget {
                 ],
               ),
 
-            const SizedBox(height: 20),
-            SectionHead('Фото', extra: '${panel.photos.length}'),
-            if (panel.photos.isEmpty)
-              Text(
-                'Фото нет',
-                style: TextStyle(fontSize: 12.5, color: context.colors.text2),
-              )
-            else
-              SizedBox(
-                height: 72,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    for (final (i, photo) in panel.photos.indexed)
-                      GestureDetector(
-                        onTap: () => openPhotoGallery(
-                          context,
-                          [for (final p in panel.photos) p.url],
-                          thumbUrls: [for (final p in panel.photos) p.thumbUrl],
-                          captions: [
-                            for (final p in panel.photos) photoSourceCaption(p),
-                          ],
-                          initialIndex: i,
-                        ),
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          margin: const EdgeInsets.only(right: 8),
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                            color: context.colors.bg1,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          // снимок из галереи — с пометкой и датой (ревью №33)
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Image.network(
-                                photo.thumbUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Icon(
-                                  Icons.broken_image_outlined,
-                                  size: 20,
-                                  color: context.colors.text3,
-                                ),
-                              ),
-                              PhotoSourceBadge(photo: photo),
+            // «Документы» не снимают (ПДн владельцев) — раздела фото нет
+            if (panel.photosAllowed) ...[
+              const SizedBox(height: 20),
+              SectionHead('Фото', extra: '${panel.photos.length}'),
+              if (panel.photos.isEmpty)
+                Text(
+                  'Фото нет',
+                  style: TextStyle(fontSize: 12.5, color: context.colors.text2),
+                )
+              else
+                SizedBox(
+                  height: 72,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final (i, photo) in panel.photos.indexed)
+                        GestureDetector(
+                          onTap: () => openPhotoGallery(
+                            context,
+                            [for (final p in panel.photos) p.url],
+                            thumbUrls: [
+                              for (final p in panel.photos) p.thumbUrl,
                             ],
+                            captions: [
+                              for (final p in panel.photos)
+                                photoSourceCaption(p),
+                            ],
+                            initialIndex: i,
+                          ),
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            margin: const EdgeInsets.only(right: 8),
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: context.colors.bg1,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            // снимок из галереи — с пометкой и датой (ревью №33)
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.network(
+                                  photo.thumbUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 20,
+                                    color: context.colors.text3,
+                                  ),
+                                ),
+                                PhotoSourceBadge(photo: photo),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+            ],
             if (audioUrl != null && audioSeconds != null) ...[
               const SizedBox(height: 20),
               SectionHead(

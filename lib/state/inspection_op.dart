@@ -260,7 +260,8 @@ void _recomputeMissing(InspectionPanel panel) {
     return;
   }
   panel.missing = {
-    if (c.requiresPhoto && panel.photos.isEmpty) InspectionPanel.missingPhoto,
+    if (c.requiresPhoto && panel.photosAllowed && panel.photos.isEmpty)
+      InspectionPanel.missingPhoto,
     if (c.requiresDefect && panel.defects.isEmpty)
       InspectionPanel.missingDefect,
   };

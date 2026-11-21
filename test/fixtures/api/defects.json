@@ -242,6 +242,27 @@
                 "panels": [
                     "documents"
                 ]
+            },
+            {
+                "id": 24,
+                "label": "Продавец не собственник",
+                "panels": [
+                    "documents"
+                ]
+            },
+            {
+                "id": 25,
+                "label": "Данные не совпадают с авто",
+                "panels": [
+                    "documents"
+                ]
+            },
+            {
+                "id": 26,
+                "label": "Нет оригинала ПТС или СТС",
+                "panels": [
+                    "documents"
+                ]
             }
         ]
     }

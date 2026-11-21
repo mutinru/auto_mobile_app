@@ -309,115 +309,126 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 22),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _SectionTitle('Фото'),
-                          Text(
-                            '${panel.photoCount}/${InspectionPanel.maxPhotos}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: context.colors.text3,
-                              fontFamily: 'monospace',
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (panel.needsPhoto && !store.readOnly)
-                        _Requirement(
-                          'Нужно хотя бы одно фото',
-                          key: _photoKey,
-                          // дефект подсвечивается первым, фото — если он есть
-                          highlight: _highlight && !panel.needsDefect,
-                        ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 72,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
+                      // «Документы» не снимают: в ПТС и СТС персональные
+                      // данные владельцев — блока фото нет, только подсказка
+                      if (panel.photosAllowed) ...[
+                        const SizedBox(height: 22),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            for (final (i, photo) in panel.photos.indexed)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: InkWell(
-                                  // на весь экран; исполнитель там же удаляет
-                                  onTap: () => openPhotoGallery(
-                                    context,
-                                    [for (final p in panel.photos) p.url],
-                                    thumbUrls: [
-                                      for (final p in panel.photos) p.thumbUrl,
-                                    ],
-                                    captions: [
-                                      for (final p in panel.photos)
-                                        photoSourceCaption(p),
-                                    ],
-                                    initialIndex: i,
-                                    onDelete: store.readOnly
-                                        ? null
-                                        : (index) => store.deletePhoto(
-                                            _panelId,
-                                            panel.photos[index],
-                                          ),
+                            _SectionTitle('Фото'),
+                            Text(
+                              '${panel.photoCount}/${panel.maxPhotos}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: context.colors.text3,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (panel.needsPhoto && !store.readOnly)
+                          _Requirement(
+                            'Нужно хотя бы одно фото',
+                            key: _photoKey,
+                            // дефект подсвечивается первым, фото — если он есть
+                            highlight: _highlight && !panel.needsDefect,
+                          ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 72,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              for (final (i, photo) in panel.photos.indexed)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: InkWell(
+                                    // на весь экран; исполнитель там же удаляет
+                                    onTap: () => openPhotoGallery(
+                                      context,
+                                      [for (final p in panel.photos) p.url],
+                                      thumbUrls: [
+                                        for (final p in panel.photos)
+                                          p.thumbUrl,
+                                      ],
+                                      captions: [
+                                        for (final p in panel.photos)
+                                          photoSourceCaption(p),
+                                      ],
+                                      initialIndex: i,
+                                      onDelete: store.readOnly
+                                          ? null
+                                          : (index) => store.deletePhoto(
+                                              _panelId,
+                                              panel.photos[index],
+                                            ),
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      width: 72,
+                                      height: 72,
+                                      clipBehavior: Clip.antiAlias,
+                                      decoration: BoxDecoration(
+                                        color: context.colors.bg1,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      // пометка «Галерея» — как её увидит
+                                      // заказчик в отчёте (ревью №33)
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          photo.isPending
+                                              ? _PendingPhotoTile(
+                                                  path: photo.localPath!,
+                                                )
+                                              : Image.network(
+                                                  photo.thumbUrl,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, _, _) => Icon(
+                                                    Icons.broken_image_outlined,
+                                                    size: 20,
+                                                    color: context.colors.text3,
+                                                  ),
+                                                ),
+                                          PhotoSourceBadge(photo: photo),
+                                        ],
+                                      ),
+                                    ),
                                   ),
+                                ),
+                              if (panel.photoCount < panel.maxPhotos &&
+                                  !store.readOnly)
+                                InkWell(
+                                  onTap: _addPhoto,
                                   borderRadius: BorderRadius.circular(12),
                                   child: Container(
                                     width: 72,
                                     height: 72,
                                     clipBehavior: Clip.antiAlias,
                                     decoration: BoxDecoration(
-                                      color: context.colors.bg1,
                                       borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: context.colors.line,
+                                        width: 1.5,
+                                      ),
                                     ),
-                                    // пометка «Галерея» — как её увидит
-                                    // заказчик в отчёте (ревью №33)
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        photo.isPending
-                                            ? _PendingPhotoTile(
-                                                path: photo.localPath!,
-                                              )
-                                            : Image.network(
-                                                photo.thumbUrl,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, _, _) => Icon(
-                                                  Icons.broken_image_outlined,
-                                                  size: 20,
-                                                  color: context.colors.text3,
-                                                ),
-                                              ),
-                                        PhotoSourceBadge(photo: photo),
-                                      ],
+                                    child: Icon(
+                                      Icons.add,
+                                      color: context.colors.text3,
                                     ),
                                   ),
                                 ),
-                              ),
-                            if (panel.photoCount < InspectionPanel.maxPhotos &&
-                                !store.readOnly)
-                              InkWell(
-                                onTap: _addPhoto,
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  width: 72,
-                                  height: 72,
-                                  clipBehavior: Clip.antiAlias,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: context.colors.line,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    Icons.add,
-                                    color: context.colors.text3,
-                                  ),
-                                ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                      ] else if (!store.readOnly) ...[
+                        const SizedBox(height: 22),
+                        const _Note(
+                          'Документы не фотографируйте: в них персональные '
+                          'данные владельцев. Отметьте найденное в дефектах.',
+                        ),
+                      ],
                       const SizedBox(height: 22),
                       _SectionTitle('Голосовая заметка'),
                       const SizedBox(height: 12),
@@ -487,6 +498,29 @@ class _SectionTitle extends StatelessWidget {
 
 /// Подсказка, чего не хватает детали для отчёта. Не блокирует «Дальше»:
 /// жёстко это проверит отправка отчёта (сервер, InspectionPanel::missing()).
+/// Нейтральная подсказка исполнителю — не требование, не подсвечивается.
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline, size: 14, color: context.colors.text3),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 11.5, color: context.colors.text2),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Requirement extends StatelessWidget {
   const _Requirement(this.text, {super.key, this.highlight = false});
   final String text;

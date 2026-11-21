@@ -51,6 +51,21 @@ const _mockDefects = [
   DefectDef(id: 21, label: 'Залог или ограничения', panelCodes: {'documents'}),
   DefectDef(id: 22, label: 'Много владельцев', panelCodes: {'documents'}),
   DefectDef(id: 23, label: 'Пробег не сходится', panelCodes: {'documents'}),
+  DefectDef(
+    id: 24,
+    label: 'Продавец не собственник',
+    panelCodes: {'documents'},
+  ),
+  DefectDef(
+    id: 25,
+    label: 'Данные не совпадают с авто',
+    panelCodes: {'documents'},
+  ),
+  DefectDef(
+    id: 26,
+    label: 'Нет оригинала ПТС или СТС',
+    panelCodes: {'documents'},
+  ),
 ];
 
 /// Повторяет ровно тот датасет, что зашит в HTML-макете
@@ -81,13 +96,15 @@ class MockInspectionRepository implements InspectionRepository {
   ];
 
   /// Мок сам считает поле missing — повтор InspectionPanel::missing() с
-  /// бекенда: «Удовлетв.» — фото, «К ремонту» — фото и дефект.
+  /// бекенда: «Удовлетв.» — фото, «К ремонту» — фото и дефект. Фото не
+  /// требуется у пункта, который снимать нельзя («Документы»).
   static InspectionPanel _withMissing(InspectionPanel p) {
     final c = p.condition;
     p.missing = {
       if (c == null) InspectionPanel.missingCondition,
       if ((c == PanelCondition.satisfactory ||
               c == PanelCondition.needsRepair) &&
+          p.photosAllowed &&
           p.photoCount == 0)
         InspectionPanel.missingPhoto,
       if (c == PanelCondition.needsRepair && p.defects.isEmpty)
@@ -101,6 +118,7 @@ class MockInspectionRepository implements InspectionRepository {
     name: p.name,
     zone: p.zone,
     kind: p.kind,
+    maxPhotos: p.maxPhotos,
     status: PanelStatus.none,
   );
 
@@ -261,6 +279,7 @@ class MockInspectionRepository implements InspectionRepository {
       name: 'Документы',
       zone: 'Дополнительно',
       kind: 'extra',
+      maxPhotos: 0,
       status: PanelStatus.none,
     ),
   ];

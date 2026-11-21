@@ -76,12 +76,12 @@ class PanelPhoto {
 ///
 /// Поля зеркалят InspectionPanelResource на бекенде
 /// (app/Http/Resources/InspectionPanelResource.php):
-/// id, name, zone, kind, status, condition, defects, photoCount, missing, audio*.
+/// id, name, zone, kind, status, condition, defects, photoCount, maxPhotos,
+/// missing, audio*.
 class InspectionPanel {
-  /// Сколько фото можно на одну деталь. Ручное зеркало
-  /// `Photo::MAX_PER_PANEL` на бекенде (сверх него — 422): меняя одно, меняй
-  /// другое (QA 2026-11-05 №16).
-  static const maxPhotos = 5;
+  /// Лимит фото детали кузова — для мока и тестов; с сервера лимит приходит
+  /// у каждого пункта полем `max_photos` ([maxPhotos]).
+  static const defaultMaxPhotos = 5;
 
   InspectionPanel({
     required this.id,
@@ -92,6 +92,7 @@ class InspectionPanel {
     this.condition,
     Set<String>? defects,
     this.photoCount = 0,
+    this.maxPhotos = defaultMaxPhotos,
     List<PanelPhoto>? photos,
     this.audioNoteSeconds,
     this.audioNoteUrl,
@@ -115,6 +116,13 @@ class InspectionPanel {
   PanelCondition? condition;
   final Set<String> defects;
   int photoCount;
+
+  /// Сколько фото можно на пункт (сверх — 422). 0 — снимать нельзя:
+  /// «Документы», в ПТС и СТС персональные данные владельцев. Такой пункт
+  /// фото не требует, блока фото у него нет ([photosAllowed]).
+  final int maxPhotos;
+
+  bool get photosAllowed => maxPhotos > 0;
 
   /// Снимки детали в порядке загрузки.
   final List<PanelPhoto> photos;
@@ -148,6 +156,7 @@ class InspectionPanel {
     condition: condition,
     defects: {...defects},
     photoCount: photoCount,
+    maxPhotos: maxPhotos,
     photos: [...photos],
     audioNoteSeconds: audioNoteSeconds,
     audioNoteUrl: audioNoteUrl,
@@ -201,6 +210,7 @@ class InspectionPanel {
           (d as Map<String, dynamic>)['label'] as String,
       },
       photoCount: json['photo_count'] as int,
+      maxPhotos: json['max_photos'] as int,
       photos: [
         for (final p in (json['photos'] as List? ?? const []))
           PanelPhoto(

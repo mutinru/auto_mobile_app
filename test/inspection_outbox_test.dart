@@ -396,6 +396,7 @@ void main() {
       'condition': condition,
       'defects': <dynamic>[],
       'photo_count': 0,
+      'max_photos': 5,
       'photos': <dynamic>[],
       'missing': <dynamic>[],
     };

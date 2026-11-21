@@ -43,6 +43,7 @@
                     ],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "photo"
                     ],
@@ -58,6 +59,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -73,6 +75,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -99,6 +102,7 @@
                         }
                     ],
                     "photo_count": 1,
+                    "max_photos": 5,
                     "missing": [],
                     "audio_note": null
                 },
@@ -112,6 +116,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -127,6 +132,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -142,6 +148,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -157,6 +164,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -172,6 +180,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -187,6 +196,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -202,6 +212,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -217,6 +228,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -232,6 +244,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -247,6 +260,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -262,6 +276,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -277,6 +292,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 5,
                     "missing": [
                         "condition"
                     ],
@@ -292,6 +308,7 @@
                     "defects": [],
                     "photos": [],
                     "photo_count": 0,
+                    "max_photos": 0,
                     "missing": [
                         "condition"
                     ],

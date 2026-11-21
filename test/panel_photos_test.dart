@@ -62,6 +62,7 @@ void main() {
       'condition': 'good',
       'defects': <dynamic>[],
       'photo_count': 1,
+      'max_photos': 5,
       'photos': [
         {'id': 42, 'url': '/api/media/photos/42?signature=x', 'label': null},
       ],
@@ -85,6 +86,7 @@ void main() {
       'condition': 'good',
       'defects': <dynamic>[],
       'photo_count': 1,
+      'max_photos': 5,
       'photos': [
         {
           'id': 42,
@@ -156,7 +158,7 @@ void main() {
   });
 
   group('лимит фото на деталь (QA 2026-11-05 №16)', () {
-    const max = InspectionPanel.maxPhotos;
+    const max = InspectionPanel.defaultMaxPhotos;
     Finder addButton() => find.byIcon(Icons.add);
 
     testWidgets('на одно меньше лимита — «+» есть', (tester) async {
@@ -172,6 +174,32 @@ void main() {
       expect(find.text('$max/$max'), findsOneWidget);
       expect(addButton(), findsNothing);
     });
+  });
+
+  testWidgets('«Документы» не снимают: блока фото нет, есть подсказка', (
+    tester,
+  ) async {
+    final store = InspectionStore(MockInspectionRepository());
+    await store.load();
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: PanelDetailScreen(store: store, panelId: 'documents'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Фото'), findsNothing);
+    expect(find.byIcon(Icons.add), findsNothing);
+    expect(
+      find.textContaining('Документы не фотографируйте'),
+      findsOneWidget,
+    );
+    expect(find.text('Продавец не собственник'), findsOneWidget);
   });
 
   testWidgets('отмена удаления оставляет фото', (tester) async {

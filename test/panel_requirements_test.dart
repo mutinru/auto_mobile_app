@@ -23,6 +23,7 @@ void main() {
       'condition': 'needs_repair',
       'defects': <dynamic>[],
       'photo_count': 0,
+      'max_photos': 5,
     };
 
     final panel = InspectionPanel.fromJson({
@@ -34,6 +35,20 @@ void main() {
     expect(panel.isIncomplete, isTrue);
 
     expect(InspectionPanel.fromJson(base).isIncomplete, isFalse);
+  });
+
+  test('«Документы» в «К ремонту» не требуют фото — только дефект', () async {
+    final store = InspectionStore(MockInspectionRepository());
+    await store.load();
+
+    await store.applyCondition('documents', PanelCondition.needsRepair);
+    final docs = store.panelById('documents');
+    expect(docs.photosAllowed, isFalse);
+    expect(docs.needsPhoto, isFalse);
+    expect(docs.needsDefect, isTrue);
+
+    await store.toggleDefect('documents', 'Продавец не собственник');
+    expect(store.panelById('documents').isIncomplete, isFalse);
   });
 
   testWidgets('экран детали подсказывает, чего не хватает, и гасит подсказку', (

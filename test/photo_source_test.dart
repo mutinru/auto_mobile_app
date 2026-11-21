@@ -86,6 +86,7 @@ void main() {
       'status': 'ok',
       'defects': <dynamic>[],
       'photo_count': 3,
+      'max_photos': 5,
       'photos': [
         {'id': 1, 'url': '/a', 'source': 'camera'},
         {
