@@ -17,12 +17,16 @@ class JobCard extends StatelessWidget {
     required this.canRespond,
     required this.onRespond,
     this.here,
+    this.menu,
   });
 
   final Order order;
   final (double, double)? here;
   final bool canRespond;
   final VoidCallback onRespond;
+
+  /// «⋯» — пожаловаться на заказ, заблокировать заказчика ([UserMenuButton]).
+  final Widget? menu;
 
   /// У осмотра цену назначает заказчик — показываем её. У подбора её в
   /// API нет: `price` появляется только при принятии отклика, поэтому
@@ -92,6 +96,7 @@ class JobCard extends StatelessWidget {
                   style: context.text.sectionExtra,
                 ),
               ),
+              if (menu != null) SizedBox(height: 24, child: menu),
             ],
           ),
           const SizedBox(height: 10),

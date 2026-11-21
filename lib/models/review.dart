@@ -9,6 +9,7 @@ class Review {
     required this.editableUntil,
     required this.createdAt,
     this.text,
+    this.hidden = false,
     this.customer,
     this.orderTitle,
   });
@@ -18,6 +19,9 @@ class Review {
   /// 1–5.
   final int rating;
   final String? text;
+
+  /// Скрыт модератором по жалобе: текста нет, в рейтинг не входит.
+  final bool hidden;
   final DateTime editableUntil;
   final DateTime createdAt;
 
@@ -35,6 +39,7 @@ class Review {
       id: json['id'] as int,
       rating: json['rating'] as int,
       text: json['text'] as String?,
+      hidden: json['hidden'] as bool? ?? false,
       editableUntil: DateTime.parse(json['editable_until'] as String).toLocal(),
       createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
       customer: json['customer'] != null

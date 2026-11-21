@@ -276,7 +276,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
         ? () => _repeatInspection(order)
         : null,
     onReport: widget.auth != null && hasInspectionReport(order)
-        ? () => openInspectionReport(context, widget.auth!, order)
+        ? () => openInspectionReport(
+            context,
+            widget.auth!,
+            order,
+            safety: widget.asExecutor ? null : widget.store.safety,
+          )
         : null,
   );
 

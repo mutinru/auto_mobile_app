@@ -10,6 +10,7 @@ import '../data/config_repository.dart';
 import '../data/order_repository.dart';
 import '../data/payment_repository.dart';
 import '../data/review_repository.dart';
+import '../data/safety_repository.dart';
 import '../data/vin_report_repository.dart';
 import '../models/available_page.dart';
 import '../models/inspection_verdict.dart';
@@ -32,6 +33,7 @@ class OrderStore extends ChangeNotifier {
     required this.vinReports,
     required this.payments,
     required this.config,
+    required this.safety,
     required this.catalog,
     required this.cities,
     this.locator,
@@ -46,6 +48,9 @@ class OrderStore extends ChangeNotifier {
   final VinReportRepository vinReports;
   final PaymentRepository payments;
   final ConfigRepository config;
+
+  /// Жалобы и блокировки пользователей.
+  final SafetyRepository safety;
 
   /// Справочник марок и моделей для форм заказа. Один на приложение
   /// (см. main.dart): кеш справочника живёт дольше отдельного стора.

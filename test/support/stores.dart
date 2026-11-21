@@ -9,10 +9,12 @@ import 'package:auto_podbor_mobile/data/mock_config_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_order_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_payment_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_review_repository.dart';
+import 'package:auto_podbor_mobile/data/mock_safety_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_vin_report_repository.dart';
 import 'package:auto_podbor_mobile/data/order_repository.dart';
 import 'package:auto_podbor_mobile/data/payment_repository.dart';
 import 'package:auto_podbor_mobile/data/review_repository.dart';
+import 'package:auto_podbor_mobile/data/safety_repository.dart';
 import 'package:auto_podbor_mobile/data/vin_report_repository.dart';
 import 'package:auto_podbor_mobile/state/city_locator.dart';
 import 'package:auto_podbor_mobile/state/order_store.dart';
@@ -32,6 +34,7 @@ OrderStore mockStore({
   VinReportRepository? vinReports,
   PaymentRepository? payments,
   ConfigRepository? config,
+  SafetyRepository? safety,
 }) {
   final repo = orders ?? MockOrderRepository(backend: backend);
   final world =
@@ -42,6 +45,7 @@ OrderStore mockStore({
     vinReports: vinReports ?? MockVinReportRepository(world),
     payments: payments ?? MockPaymentRepository(world),
     config: config ?? MockConfigRepository(world),
+    safety: safety ?? MockSafetyRepository(world),
     catalog: catalog ?? MockCarCatalogRepository(),
     cities: cities ?? MockCityRepository(),
     locator: locator,

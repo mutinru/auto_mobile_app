@@ -19,6 +19,7 @@ class ExecutorBox extends StatelessWidget {
     required this.order,
     this.onShowReviews,
     this.phone,
+    this.menu,
   });
 
   final Order order;
@@ -27,6 +28,9 @@ class ExecutorBox extends StatelessWidget {
   /// Телефон исполнителя для заказчика (Order.counterpartPhone); null —
   /// строки нет. Исполнителю, который смотрит сам на себя, не передаётся.
   final String? phone;
+
+  /// «⋯» — пожаловаться и заблокировать ([UserMenuButton]); только заказчику.
+  final Widget? menu;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +88,7 @@ class ExecutorBox extends StatelessWidget {
                     color: context.colors.text1,
                   ),
                 ),
+              ?menu,
             ],
           ),
           if (order.sellerPhone != null && order.sellerPhone!.isNotEmpty) ...[

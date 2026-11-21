@@ -19,11 +19,15 @@ class ResponsesSection extends StatelessWidget {
     required this.order,
     required this.onAccept,
     required this.onShowReviews,
+    this.menuFor,
   });
 
   final Order order;
   final void Function(int responseId) onAccept;
   final void Function(UserSummary executor) onShowReviews;
+
+  /// «⋯» у отклика: пожаловаться и заблокировать ([UserMenuButton]).
+  final Widget? Function(OrderResponse response)? menuFor;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +59,7 @@ class ResponsesSection extends StatelessWidget {
                 ? () => onAccept(r.id)
                 : null,
             onShowReviews: () => onShowReviews(r.executor),
+            menu: menuFor?.call(r),
           ),
       ],
     );

@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../util/money.dart';
 import 'app_ui.dart';
+import 'complaint_sheet.dart' show hiddenByModeratorText;
 import 'executor_stats.dart';
 
 /// .resp — отклик исполнителя на заказ (order-types.html, кадр 04).
@@ -21,6 +22,7 @@ class ResponseCard extends StatelessWidget {
     required this.askingPrice,
     this.onAccept,
     this.onShowReviews,
+    this.menu,
   });
 
   final OrderResponse response;
@@ -31,6 +33,10 @@ class ResponseCard extends StatelessWidget {
 
   /// Открыть отзывы об исполнителе по тапу на рейтинг.
   final VoidCallback? onShowReviews;
+
+  /// «⋯» справа от цены: пожаловаться на отклик, заблокировать исполнителя
+  /// ([UserMenuButton]). null — без меню (свой отклик, тесты).
+  final Widget? menu;
 
   /// (подпись, цвет) для .resp-price-delta.
   (String, Color)? _delta(AppColors c) {
@@ -131,9 +137,22 @@ class ResponseCard extends StatelessWidget {
                   ],
                 ],
               ),
+              ?menu,
             ],
           ),
-          if (response.message != null && response.message!.isNotEmpty)
+          if (response.hidden)
+            Padding(
+              padding: const EdgeInsets.only(top: 9),
+              child: Text(
+                hiddenByModeratorText,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: context.colors.text3,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            )
+          else if (response.message != null && response.message!.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Text(

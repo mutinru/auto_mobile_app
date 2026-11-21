@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/auth_service.dart';
+import '../models/complaint.dart';
 import '../models/order.dart';
 import '../state/nearby_feed_controller.dart';
 import '../state/nearby_filter_store.dart';
@@ -9,6 +10,7 @@ import '../state/order_store.dart';
 import '../state/verification_status.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/complaint_sheet.dart';
 import '../widgets/load_more.dart';
 import '../widgets/nearby_filter_sheet.dart';
 import '../widgets/notification_bell.dart';
@@ -289,6 +291,15 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
               here: _feed.here,
               canRespond: _canRespond,
               onRespond: () => _respond(order),
+              // заблокированного заказчика сервер из ленты убирает — перечитываем
+              menu: UserMenuButton(
+                repository: widget.store.safety,
+                userId: order.customer.id,
+                userName: order.customer.name,
+                complaintSubject: ComplaintSubject.order,
+                complaintId: order.id,
+                onBlocked: _feed.reload,
+              ),
             ),
           // подписка на города фильтра — под пустой лентой и в конце списка
           if (auth != null && !store.hasMoreAvailable)

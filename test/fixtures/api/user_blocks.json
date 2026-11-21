@@ -1,0 +1,23 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/me/blocks",
+        "as": "customer"
+    },
+    "status": 200,
+    "body": {
+        "data": [
+            {
+                "user": {
+                    "id": 3,
+                    "name": "Игорь В.",
+                    "avatar_url": null,
+                    "rating": null,
+                    "reviews_count": 0,
+                    "completed_orders_count": 0
+                },
+                "blocked_at": "2026-11-11T09:00:00.000000Z"
+            }
+        ]
+    }
+}

@@ -45,6 +45,8 @@ enum NotificationType {
   // плательщику: чек об оплате зарегистрирован / аннулирован после возврата
   receiptIssued,
   receiptCancelled,
+  // автору жалобы: жалоба рассмотрена (заказа у неё нет)
+  complaintResolved,
   unknown,
 }
 
@@ -79,6 +81,7 @@ const _apiValues = {
   'selection_closed': NotificationType.selectionClosed,
   'receipt_issued': NotificationType.receiptIssued,
   'receipt_cancelled': NotificationType.receiptCancelled,
+  'complaint_resolved': NotificationType.complaintResolved,
 };
 
 NotificationType notificationTypeFromApi(String? value) =>

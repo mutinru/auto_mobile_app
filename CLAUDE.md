@@ -85,7 +85,12 @@ $ADB -s emulator-5554 exec-out screencap -p > shot.png
    Документы открывает только `openLegalDocument` своим экраном, не браузер.
    `OrderStatus.closed` ↔ `App\Enums\OrderStatus::Closed` (подбор закрыт без
    покупки, время — `closed_at` → `Order.selectionClosedAt`), причина —
-   `SelectionCloseReason` ↔ `App\Enums\SelectionCloseReason`. Незнакомое
+   `SelectionCloseReason` ↔ `App\Enums\SelectionCloseReason`. Жалобы:
+   `ComplaintSubject`, `ComplaintReason`, `ComplaintStatus`
+   (`lib/models/complaint.dart`) ↔ `App\Enums\Complaint*`; жалобы и
+   блокировки — `SafetyRepository` (`store.safety`), меню «⋯» —
+   `UserMenuButton`/`ComplainMenuButton`, скрытое модератором — флаги
+   `hidden`/`contentHidden` с сервера и `hiddenByModeratorText`. Незнакомое
    значение статуса — `unknown` («обновите приложение»), а не ближайший
    знакомый статус.
 

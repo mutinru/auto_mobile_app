@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/api_client.dart';
 import '../data/api_inspection_repository.dart';
 import '../data/auth_service.dart';
+import '../data/safety_repository.dart';
 import '../models/car.dart';
+import '../models/complaint.dart';
 import '../models/inspection_panel.dart';
 import '../models/inspection_verdict.dart';
 import '../models/order.dart';
@@ -14,6 +16,7 @@ import '../state/inspection_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/complaint_sheet.dart';
 import '../widgets/photo_source_badge.dart';
 import '../widgets/photo_viewer.dart';
 import '../widgets/audio_note.dart';
@@ -27,8 +30,9 @@ import 'panel_list_view.dart';
 Future<void> openInspectionReport(
   BuildContext context,
   AuthService auth,
-  Order order,
-) {
+  Order order, {
+  SafetyRepository? safety,
+}) {
   final store = InspectionStore(
     ApiInspectionRepository(
       ApiClient(auth),
@@ -37,7 +41,8 @@ Future<void> openInspectionReport(
   );
   return Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => InspectionReportScreen(store: store, order: order),
+      builder: (_) =>
+          InspectionReportScreen(store: store, order: order, safety: safety),
     ),
   );
 }
@@ -47,10 +52,15 @@ Future<void> openInspectionReport(
 Future<void> openCandidateReport(
   BuildContext context,
   InspectionStore store,
-  OrderCar car,
-) => Navigator.of(context).push(
+  OrderCar car, {
+  SafetyRepository? safety,
+}) => Navigator.of(context).push(
   MaterialPageRoute(
-    builder: (_) => InspectionReportScreen.candidate(store: store, car: car),
+    builder: (_) => InspectionReportScreen.candidate(
+      store: store,
+      car: car,
+      safety: safety,
+    ),
   ),
 );
 
@@ -70,18 +80,22 @@ class InspectionReportScreen extends StatefulWidget {
     super.key,
     required this.store,
     required Order order,
+    this.safety,
   }) : title = order.carTitle,
        verdict = order.verdict,
-       verdictComment = order.cars.firstOrNull?.verdictComment;
+       verdictComment = order.cars.firstOrNull?.verdictComment,
+       inspectionId = order.cars.firstOrNull?.inspectionId;
 
   /// Отчёт по кандидату подбора: у заказа машин несколько, итог — у каждой.
   InspectionReportScreen.candidate({
     super.key,
     required this.store,
     required OrderCar car,
+    this.safety,
   }) : title = car.title,
        verdict = car.verdict,
-       verdictComment = car.verdictComment;
+       verdictComment = car.verdictComment,
+       inspectionId = car.inspectionId;
 
   /// Отчёт из купленного пакета по VIN: заказа у покупателя нет, вердикт
   /// пришёл с покупкой. Голосовых заметок сервер ему не отдаёт.
@@ -91,6 +105,8 @@ class InspectionReportScreen extends StatefulWidget {
     required this.title,
     this.verdict,
     this.verdictComment,
+    this.safety,
+    this.inspectionId,
   });
 
   final InspectionStore store;
@@ -99,6 +115,11 @@ class InspectionReportScreen extends StatefulWidget {
   final String title;
   final InspectionVerdict? verdict;
   final String? verdictComment;
+
+  /// «⋯ Пожаловаться» в шапке; null — без меню (свой отчёт исполнителя:
+  /// сервер жалобу на своё не примет).
+  final SafetyRepository? safety;
+  final int? inspectionId;
 
   @override
   State<InspectionReportScreen> createState() => _InspectionReportScreenState();
@@ -134,6 +155,13 @@ class _InspectionReportScreenState extends State<InspectionReportScreen> {
               title: 'Отчёт',
               eyebrow: widget.title,
               onBack: () => Navigator.of(context).pop(),
+              trailing: widget.safety != null && widget.inspectionId != null
+                  ? ComplainMenuButton(
+                      repository: widget.safety!,
+                      subject: ComplaintSubject.inspection,
+                      subjectId: widget.inspectionId!,
+                    )
+                  : null,
             ),
             Expanded(
               child: ListenableBuilder(

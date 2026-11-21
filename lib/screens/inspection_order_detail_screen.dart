@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/auth_service.dart';
+import '../models/complaint.dart';
 import '../models/order.dart';
 import '../models/order_action.dart';
 import '../models/order_response_status.dart';
@@ -11,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../util/money.dart';
 import '../widgets/api_error.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/complaint_sheet.dart';
 import '../widgets/confirm_sheet.dart';
 import '../widgets/deadline_countdown.dart';
 import '../widgets/dispute_sheet.dart';
@@ -399,8 +401,12 @@ class _InspectionOrderDetailScreenState
               const SizedBox(height: 8),
               CtaGhost(
                 label: 'Полный отчёт',
-                onPressed: () =>
-                    openInspectionReport(context, widget.auth!, order),
+                onPressed: () => openInspectionReport(
+                  context,
+                  widget.auth!,
+                  order,
+                  safety: _viewerIsCustomer ? widget.store.safety : null,
+                ),
               ),
             ],
           ],
@@ -413,7 +419,16 @@ class _InspectionOrderDetailScreenState
                 context,
                 widget.store.reviews,
                 order.executor!,
+                safety: widget.store.safety,
               ),
+              menu: _viewerIsCustomer
+                  ? UserMenuButton(
+                      repository: widget.store.safety,
+                      userId: order.executor!.id,
+                      userName: order.executor!.name,
+                      onBlocked: _load,
+                    )
+                  : null,
             ),
             if (order.executorDeadlineAt != null &&
                 (order.status == OrderStatus.scheduled ||
@@ -448,7 +463,18 @@ class _InspectionOrderDetailScreenState
                   context,
                   widget.store.reviews,
                   response.executor,
+                  safety: widget.store.safety,
                 ),
+                menu: _viewerIsCustomer
+                    ? UserMenuButton(
+                        repository: widget.store.safety,
+                        userId: response.executor.id,
+                        userName: response.executor.name,
+                        complaintSubject: ComplaintSubject.response,
+                        complaintId: response.id,
+                        onBlocked: _load,
+                      )
+                    : null,
               ),
           ] else if (order.status == OrderStatus.awaitingExecutor) ...[
             const SizedBox(height: 22),

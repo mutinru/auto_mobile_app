@@ -365,6 +365,7 @@ class _NotificationCard extends StatelessWidget {
     NotificationType.selectionClosed => Icons.archive_outlined,
     NotificationType.receiptIssued => Icons.receipt_long_outlined,
     NotificationType.receiptCancelled => Icons.receipt_long_outlined,
+    NotificationType.complaintResolved => Icons.flag_outlined,
     NotificationType.unknown => Icons.notifications_none,
   };
 

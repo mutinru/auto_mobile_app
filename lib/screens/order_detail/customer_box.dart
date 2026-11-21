@@ -8,10 +8,18 @@ import '../../widgets/phone_contact.dart';
 /// Заказчик подбора для исполнителя: имя и телефон с «Позвонить» — номер
 /// сервер открывает с выбора исполнителя.
 class CustomerBox extends StatelessWidget {
-  const CustomerBox({super.key, required this.order, required this.phone});
+  const CustomerBox({
+    super.key,
+    required this.order,
+    required this.phone,
+    this.menu,
+  });
 
   final Order order;
   final String phone;
+
+  /// «⋯» — пожаловаться на заказчика и заблокировать его.
+  final Widget? menu;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +51,7 @@ class CustomerBox extends StatelessWidget {
                   ),
                 ),
               ),
+              ?menu,
             ],
           ),
           PhoneCallRow(label: 'Телефон заказчика', phone: phone),

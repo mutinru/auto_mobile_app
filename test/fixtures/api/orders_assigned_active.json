@@ -24,6 +24,7 @@
                     "Без ДТП"
                 ],
                 "comment": null,
+                "content_hidden": false,
                 "price": 15000,
                 "address": null,
                 "address_precision": null,
@@ -134,6 +135,7 @@
                 ],
                 "requirements": null,
                 "comment": null,
+                "content_hidden": false,
                 "price": 3500,
                 "address": "ул. Ленина, 5",
                 "address_precision": null,

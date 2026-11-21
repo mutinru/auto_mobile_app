@@ -22,6 +22,7 @@
                 ],
                 "requirements": null,
                 "comment": null,
+                "content_hidden": false,
                 "price": null,
                 "address": "ул. Ленина, 5",
                 "address_precision": null,
@@ -103,6 +104,7 @@
                     "Без ДТП"
                 ],
                 "comment": null,
+                "content_hidden": false,
                 "price": null,
                 "address": null,
                 "address_precision": null,
@@ -193,6 +195,7 @@
                     "Без ДТП"
                 ],
                 "comment": null,
+                "content_hidden": false,
                 "price": 12000,
                 "address": null,
                 "address_precision": null,
@@ -265,6 +268,7 @@
                     "id": 1,
                     "rating": 5,
                     "text": "Нашёл машину за неделю",
+                    "hidden": false,
                     "editable_until": "2026-11-12T09:00:03.000000Z",
                     "created_at": "2026-11-11T09:00:03.000000Z",
                     "updated_at": "2026-11-11T09:00:03.000000Z"

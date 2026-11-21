@@ -11,6 +11,7 @@
                 "id": 1,
                 "rating": 5,
                 "text": "Нашёл машину за неделю",
+                "hidden": false,
                 "editable_until": "2026-11-12T09:00:00.000000Z",
                 "customer": {
                     "id": 1,

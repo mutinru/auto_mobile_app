@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
 
 import '../data/review_repository.dart';
+import '../data/safety_repository.dart';
+import '../models/complaint.dart';
 import '../models/review.dart';
 import '../models/user_summary.dart';
 import '../theme/app_colors.dart';
 import '../util/ru_date.dart';
 import '../widgets/api_error.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/complaint_sheet.dart';
 import '../widgets/executor_stats.dart';
 
 /// Открыть отзывы об исполнителе из отклика или блока «Исполнитель».
 Future<void> openExecutorReviews(
   BuildContext context,
   ReviewRepository repository,
-  UserSummary executor,
-) {
+  UserSummary executor, {
+  SafetyRepository? safety,
+}) {
   return Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) =>
-          ExecutorReviewsScreen(repository: repository, executor: executor),
+      builder: (_) => ExecutorReviewsScreen(
+        repository: repository,
+        executor: executor,
+        safety: safety,
+      ),
     ),
   );
 }
@@ -30,10 +37,14 @@ class ExecutorReviewsScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.executor,
+    this.safety,
   });
 
   final ReviewRepository repository;
   final UserSummary executor;
+
+  /// Жалоба на отзыв из «⋯» карточки; null — без меню.
+  final SafetyRepository? safety;
 
   @override
   State<ExecutorReviewsScreen> createState() => _ExecutorReviewsScreenState();
@@ -157,7 +168,7 @@ class _ExecutorReviewsScreenState extends State<ExecutorReviewsScreen> {
               ),
             );
           }
-          return _ReviewCard(review: _reviews[i]);
+          return _ReviewCard(review: _reviews[i], safety: widget.safety);
         },
       ),
     );
@@ -165,9 +176,10 @@ class _ExecutorReviewsScreenState extends State<ExecutorReviewsScreen> {
 }
 
 class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
+  const _ReviewCard({required this.review, this.safety});
 
   final Review review;
+  final SafetyRepository? safety;
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +194,21 @@ class _ReviewCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          RatingStars(rating: review.rating),
+          Row(
+            children: [
+              RatingStars(rating: review.rating),
+              const Spacer(),
+              if (safety != null)
+                SizedBox(
+                  height: 24,
+                  child: ComplainMenuButton(
+                    repository: safety!,
+                    subject: ComplaintSubject.review,
+                    subjectId: review.id,
+                  ),
+                ),
+            ],
+          ),
           if (review.text != null && review.text!.isNotEmpty) ...[
             const SizedBox(height: 7),
             Text(

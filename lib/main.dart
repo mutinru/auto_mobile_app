@@ -12,6 +12,7 @@ import 'data/api_config_repository.dart';
 import 'data/api_order_repository.dart';
 import 'data/api_payment_repository.dart';
 import 'data/api_review_repository.dart';
+import 'data/api_safety_repository.dart';
 import 'data/api_vin_report_repository.dart';
 import 'data/api_verification_repository.dart';
 import 'data/api_inspection_repository.dart';
@@ -255,6 +256,7 @@ class _RootGateState extends State<_RootGate> {
       vinReports: ApiVinReportRepository(ApiClient(_auth)),
       payments: ApiPaymentRepository(ApiClient(_auth)),
       config: ApiConfigRepository(ApiClient(_auth)),
+      safety: ApiSafetyRepository(ApiClient(_auth)),
       catalog: _carCatalog,
       cities: _cities,
       locator: _cityLocator,

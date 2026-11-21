@@ -1,0 +1,12 @@
+{
+    "request": {
+        "method": "POST",
+        "path": "/api/auth/phone/verify",
+        "as": "guest"
+    },
+    "status": 403,
+    "body": {
+        "message": "Аккаунт заблокирован модератором. Причина: Оскорбления в отзывах. Вопросы — help@contract.test.",
+        "code": "account_suspended"
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "request": {
+        "method": "POST",
+        "path": "/api/complaints",
+        "as": "customer"
+    },
+    "status": 201,
+    "body": {
+        "data": {
+            "id": 1,
+            "subject_type": "user",
+            "subject_id": 2,
+            "reason": "fraud",
+            "status": "open",
+            "created_at": "2026-11-11T09:00:00.000000Z"
+        }
+    }
+}

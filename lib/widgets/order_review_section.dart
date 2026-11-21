@@ -4,6 +4,7 @@ import '../models/order.dart';
 import '../theme/app_colors.dart';
 import '../util/ru_date.dart';
 import 'app_ui.dart';
+import 'complaint_sheet.dart' show hiddenByModeratorText;
 import 'executor_stats.dart';
 
 /// Отзыв в карточке завершённого заказа. Заказчику — «Оставить отзыв»,
@@ -68,7 +69,17 @@ class OrderReviewSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               RatingStars(rating: review.rating, size: 18),
-              if (review.text != null && review.text!.isNotEmpty) ...[
+              if (review.hidden) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '$hiddenByModeratorText — в рейтинг не входит',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.colors.text3,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ] else if (review.text != null && review.text!.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
                   review.text!,
@@ -82,7 +93,8 @@ class OrderReviewSection extends StatelessWidget {
             ],
           ),
         ),
-        if (viewerIsCustomer && review.isEditable)
+        // скрытый модератором сервер править не даст (422)
+        if (viewerIsCustomer && review.isEditable && !review.hidden)
           CtaGhost(label: 'Изменить отзыв', onPressed: onWrite),
       ],
     );

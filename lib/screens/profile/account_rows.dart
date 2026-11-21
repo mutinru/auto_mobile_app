@@ -6,6 +6,7 @@ import '../../state/order_store.dart';
 import '../../widgets/change_phone_sheet.dart';
 import '../../widgets/payout_sheet.dart';
 import '../../widgets/phone_input.dart';
+import '../blocked_users_screen.dart';
 import '../payments_screen.dart';
 import '../vin_report_screen.dart';
 import 'settings_row.dart';
@@ -81,6 +82,16 @@ class ProfileAccountRows extends StatelessWidget {
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => PaymentsScreen(repository: store.payments),
+            ),
+          ),
+        ),
+        SettingsRow(
+          icon: Icons.block_outlined,
+          label: 'Заблокированные',
+          trailing: const SettingsChevron(),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => BlockedUsersScreen(repository: store.safety),
             ),
           ),
         ),

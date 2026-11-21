@@ -6,6 +6,7 @@ import '../data/api_client.dart';
 import '../data/api_inspection_repository.dart';
 import '../data/auth_service.dart';
 import '../data/inspection_repository.dart';
+import '../models/complaint.dart';
 import '../models/inspection_verdict.dart';
 import '../models/order.dart';
 import '../models/order_action.dart';
@@ -20,6 +21,7 @@ import '../state/order_store.dart';
 import '../theme/app_colors.dart';
 import '../widgets/api_error.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/complaint_sheet.dart';
 import '../widgets/confirm_sheet.dart';
 import '../widgets/executor_box.dart';
 import '../widgets/library_sheet.dart';
@@ -155,7 +157,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
     // у исполнителя: после вердикта отчёт заморожен (сервер правку не
     // примет), итог с комментарием, балл, VIN, пробег по одометру
     if (car.inspectionStatus == 'completed') {
-      await openCandidateReport(context, InspectionStore(repo), car);
+      await openCandidateReport(
+        context,
+        InspectionStore(repo),
+        car,
+        // на свой отчёт исполнитель не жалуется
+        safety: isExecutor ? null : widget.store.safety,
+      );
       return;
     }
     // сюда доходит только идущий осмотр — исполнитель его и завершает
@@ -361,8 +369,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
     onSubmit: (rating, text) => _c.submitReview(order, rating, text),
   );
 
-  void _showReviews(UserSummary executor) =>
-      openExecutorReviews(context, widget.store.reviews, executor);
+  void _showReviews(UserSummary executor) => openExecutorReviews(
+    context,
+    widget.store.reviews,
+    executor,
+    safety: widget.store.safety,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -437,6 +449,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
     );
   }
 
+  /// «⋯» у другой стороны: жалоба (на неё или на отклик) и блокировка.
+  /// Блокировка идущий заказ не рвёт, но отклики заблокированного сервер
+  /// больше не отдаёт — перечитываем заказ.
+  Widget _userMenu(
+    UserSummary user, {
+    ComplaintSubject subject = ComplaintSubject.user,
+    int? subjectId,
+  }) => UserMenuButton(
+    repository: widget.store.safety,
+    userId: user.id,
+    userName: user.name,
+    complaintSubject: subject,
+    complaintId: subjectId,
+    onBlocked: _c.refresh,
+  );
+
   Widget _buildBody(Order order) {
     final customer = _c.viewerIsCustomer;
     return RefreshIndicator(
@@ -462,12 +490,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
               onShowReviews: () => _showReviews(order.executor!),
               // исполнителю сервер отдаёт номер заказчика — он ниже, в «Заказчике»
               phone: customer ? order.counterpartPhone : null,
+              menu: customer ? _userMenu(order.executor!) : null,
             ),
           ],
           if (!customer && order.counterpartPhone != null) ...[
             const SizedBox(height: 22),
             const SectionHead('Заказчик'),
-            CustomerBox(order: order, phone: order.counterpartPhone!),
+            CustomerBox(
+              order: order,
+              phone: order.counterpartPhone!,
+              menu: _userMenu(order.customer),
+            ),
           ],
           PurchaseReportBlock(
             order: order,
@@ -514,6 +547,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
               order: order,
               onAccept: (id) => _run(() => _c.accept(id)),
               onShowReviews: _showReviews,
+              menuFor: (r) => _userMenu(
+                r.executor,
+                subject: ComplaintSubject.response,
+                subjectId: r.id,
+              ),
             ),
           if (customer && order.canCancel) ...[
             const SizedBox(height: 14),

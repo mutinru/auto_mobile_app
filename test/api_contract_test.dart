@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 
 import 'package:auto_podbor_mobile/data/api_vin_report_repository.dart';
 import 'package:auto_podbor_mobile/data/api_review_repository.dart';
+import 'package:auto_podbor_mobile/data/api_safety_repository.dart';
 import 'package:auto_podbor_mobile/data/api_payment_repository.dart';
 import 'package:auto_podbor_mobile/data/api_config_repository.dart';
 import 'package:auto_podbor_mobile/data/api_chat_repository.dart';
@@ -21,6 +22,7 @@ import 'package:auto_podbor_mobile/data/api_verification_repository.dart';
 import 'package:auto_podbor_mobile/data/auth_service.dart';
 import 'package:auto_podbor_mobile/data/inspection_cache.dart';
 import 'package:auto_podbor_mobile/data/legal_repository.dart';
+import 'package:auto_podbor_mobile/models/complaint.dart';
 import 'package:auto_podbor_mobile/models/legal_text.dart';
 import 'package:auto_podbor_mobile/models/notification_type.dart';
 import 'package:auto_podbor_mobile/models/order.dart';
@@ -28,6 +30,7 @@ import 'package:auto_podbor_mobile/models/order_action.dart';
 import 'package:auto_podbor_mobile/models/order_status.dart';
 import 'package:auto_podbor_mobile/models/payment.dart';
 import 'package:auto_podbor_mobile/models/vin_kind.dart';
+import 'package:auto_podbor_mobile/widgets/api_error.dart';
 
 /// Контракт с сервером (ревью №43): настоящие ответы API — снимки, которые
 /// пишет ApiContractTest бекенда (tests/Contract/, копия — `make
@@ -71,6 +74,9 @@ void main() {
     'payments',
     'verification',
     'reviews',
+    'complaint_created',
+    'user_blocks',
+    'account_suspended',
   };
   final printed = <String>[];
   late DebugPrintCallback savedPrint;
@@ -515,6 +521,44 @@ void main() {
         () => ApiReviewRepository(client()).fetchExecutorReviews(userId),
       );
       expect(page.items, hasLength(dataList('reviews').length));
+    });
+  });
+
+  group('жалобы и блокировки', () {
+    test('complaint_created — жалоба подана', () async {
+      final complaint = await serve(
+        ['complaint_created'],
+        () => ApiSafetyRepository(client()).complain(
+          subject: ComplaintSubject.user,
+          subjectId: 2,
+          reason: ComplaintReason.fraud,
+          text: 'Просил предоплату на карту',
+        ),
+      );
+      expect(complaint.id, (body('complaint_created')['data'] as Map)['id']);
+      expect(complaint.status, ComplaintStatus.open);
+    });
+
+    test('user_blocks — список заблокированных', () async {
+      final blocked = await serve(
+        ['user_blocks'],
+        () => ApiSafetyRepository(client()).fetchBlocked(),
+      );
+      expect(blocked, hasLength(dataList('user_blocks').length));
+      expect(blocked.first.user.name, 'Игорь В.');
+    });
+
+    test('account_suspended — вход заблокированного: причина на экране', () async {
+      AuthService.deviceNameSource = () async => null;
+      final error = await serve(
+        ['account_suspended'],
+        () => AuthService()
+            .verifyPhoneCode('+79000000003', '4321')
+            .then<Object?>((_) => null, onError: (Object e) => e),
+      );
+      expect(error, isA<ApiException>());
+      expect((error as ApiException).statusCode, 403);
+      expect(apiErrorText(error), contains('Аккаунт заблокирован'));
     });
   });
 }

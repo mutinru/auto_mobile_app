@@ -59,7 +59,13 @@ class ProfileRolesSection extends StatelessWidget {
     if (me == null || me.reviewsCount == 0) return null;
     return ExecutorStats(
       user: me.asSummary,
-      onTap: () => openExecutorReviews(context, store.reviews, me.asSummary),
+      onTap: () => openExecutorReviews(
+        context,
+        store.reviews,
+        me.asSummary,
+        // на отзыв о себе тоже можно пожаловаться: оскорбления, чужие данные
+        safety: store.safety,
+      ),
     );
   }
 

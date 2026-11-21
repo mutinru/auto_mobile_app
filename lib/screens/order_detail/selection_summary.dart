@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/order.dart';
 import '../../theme/app_colors.dart';
 import '../../util/money.dart';
+import '../../widgets/complaint_sheet.dart' show hiddenByModeratorText;
 import '../../widgets/order_status_card.dart';
 
 /// Шапка подбора (ревью №16): статус, машина, города, пробег и бюджет,
@@ -63,7 +64,17 @@ class SelectionSummary extends StatelessWidget {
             ],
           ),
         ],
-        if (order.comment != null && order.comment!.isNotEmpty) ...[
+        if (order.contentHidden) ...[
+          const SizedBox(height: 16),
+          Text(
+            'Требования и комментарий: $hiddenByModeratorText',
+            style: TextStyle(
+              fontSize: 13,
+              color: c.text3,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ] else if (order.comment != null && order.comment!.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(
             order.comment!,

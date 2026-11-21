@@ -40,6 +40,7 @@ class Order {
     this.cities = const [],
     this.requirements = const [],
     this.comment,
+    this.contentHidden = false,
     this.price,
     this.address,
     this.lat,
@@ -94,6 +95,10 @@ class Order {
   final List<String> cities;
   final List<String> requirements;
   final String? comment;
+
+  /// Модератор скрыл комментарий и требования по жалобе: сервер их не
+  /// отдаёт, экран пишет «Скрыто модератором».
+  final bool contentHidden;
 
   /// Согласованный гонорар из принятого отклика.
   final int? price;
@@ -430,6 +435,7 @@ class Order {
     cities: cities,
     requirements: requirements,
     comment: comment,
+    contentHidden: contentHidden,
     price: price ?? this.price,
     address: address,
     lat: lat,
@@ -502,6 +508,7 @@ class Order {
     cities: (json['cities'] as List?)?.cast<String>() ?? const [],
     requirements: (json['requirements'] as List?)?.cast<String>() ?? const [],
     comment: json['comment'] as String?,
+    contentHidden: json['content_hidden'] as bool? ?? false,
     price: json['price'] as int?,
     address: json['address'] as String?,
     lat: (json['lat'] as num?)?.toDouble(),

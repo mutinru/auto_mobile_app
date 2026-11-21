@@ -22,6 +22,7 @@
                 ],
                 "requirements": null,
                 "comment": null,
+                "content_hidden": false,
                 "price": null,
                 "lat": 55.89,
                 "lon": 37.44,
@@ -72,6 +73,7 @@
                     "Без ДТП"
                 ],
                 "comment": null,
+                "content_hidden": false,
                 "price": null,
                 "lat": null,
                 "lon": null,
@@ -97,6 +99,7 @@
                         "status": "pending",
                         "proposed_price": 18000,
                         "message": "Посмотрю в выходные",
+                        "hidden": false,
                         "executor": {
                             "id": 3,
                             "name": "Игорь В.",

@@ -22,6 +22,7 @@
                 ],
                 "requirements": null,
                 "comment": null,
+                "content_hidden": false,
                 "price": 3500,
                 "address": "ул. Ленина, 5",
                 "address_precision": null,
@@ -62,6 +63,7 @@
                         "status": "accepted",
                         "proposed_price": 3500,
                         "message": null,
+                        "hidden": false,
                         "executor": {
                             "id": 2,
                             "name": "Максим К.",
@@ -78,6 +80,7 @@
                         "status": "pending",
                         "proposed_price": 4000,
                         "message": null,
+                        "hidden": false,
                         "executor": {
                             "id": 3,
                             "name": "Игорь В.",
@@ -181,6 +184,7 @@
                     "Без ДТП"
                 ],
                 "comment": null,
+                "content_hidden": false,
                 "price": 15000,
                 "address": null,
                 "address_precision": null,
@@ -301,6 +305,7 @@
                     "Без ДТП"
                 ],
                 "comment": null,
+                "content_hidden": false,
                 "price": null,
                 "address": null,
                 "address_precision": null,
@@ -334,6 +339,7 @@
                         "status": "pending",
                         "proposed_price": 15000,
                         "message": "Посмотрю в выходные",
+                        "hidden": false,
                         "executor": {
                             "id": 2,
                             "name": "Максим К.",
@@ -350,6 +356,7 @@
                         "status": "pending",
                         "proposed_price": 18000,
                         "message": "Посмотрю в выходные",
+                        "hidden": false,
                         "executor": {
                             "id": 3,
                             "name": "Игорь В.",
