@@ -59,7 +59,11 @@ class _VerdictSheetState extends State<VerdictSheet> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              '${widget.subject ?? widget.order.carTitle} · отчёт увидит заказчик',
+              // первые отчёты нового исполнителя сервер сначала проверяет
+              // (report_moderated) — у подбора проверки нет
+              widget.subject == null && widget.order.reportModerated
+                  ? '${widget.order.carTitle} · отчёт сначала проверит сервис, потом увидит заказчик'
+                  : '${widget.subject ?? widget.order.carTitle} · отчёт увидит заказчик',
               style: TextStyle(fontSize: 11.5, color: context.colors.text2),
             ),
           ),

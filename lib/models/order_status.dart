@@ -7,6 +7,10 @@ import 'order_kind.dart';
 /// scheduled бывает только у разового осмотра: исполнитель выбран,
 /// выезд назначен, но осмотр ещё не начат.
 ///
+/// reportReview — только разовый осмотр: отчёт нового исполнителя проверяет
+/// сервис (комплектность), заказчик видит лишь статус. Возврат на доработку
+/// статус не меняет: исполнитель узнаёт о нём из `Order.reportRework`.
+///
 /// Разовый осмотр после осмотра: reportReady (отчёт готов, заказчик его не
 /// видит, пока не оплатит) → paymentSent (заказчик нажал «Я оплатил») →
 /// completed (исполнитель подтвердил, отчёт открыт). Из reportReady и
@@ -33,6 +37,7 @@ enum OrderStatus {
   sourcing,
   scheduled,
   inspecting,
+  reportReview,
   reportReady,
   paymentSent,
   disputed,
@@ -56,6 +61,7 @@ extension OrderStatusX on OrderStatus {
     OrderStatus.sourcing => 'идёт подбор',
     OrderStatus.scheduled => 'назначен',
     OrderStatus.inspecting => 'на осмотре',
+    OrderStatus.reportReview => 'отчёт на проверке',
     OrderStatus.reportReady => 'отчёт готов',
     OrderStatus.paymentSent => 'ждём подтверждения',
     OrderStatus.disputed => 'спор',
@@ -84,6 +90,7 @@ extension OrderStatusX on OrderStatus {
     OrderStatus.sourcing => c.statusProgress,
     OrderStatus.scheduled => c.text1,
     OrderStatus.inspecting => c.statusInfo,
+    OrderStatus.reportReview => c.statusProgress,
     OrderStatus.reportReady => c.statusProgress,
     OrderStatus.paymentSent => c.statusProgress,
     OrderStatus.disputed => c.statusDefect,
@@ -113,6 +120,7 @@ OrderStatus orderStatusFromApi(String value) => switch (value) {
   'sourcing' => OrderStatus.sourcing,
   'scheduled' => OrderStatus.scheduled,
   'inspecting' => OrderStatus.inspecting,
+  'report_review' => OrderStatus.reportReview,
   'report_ready' => OrderStatus.reportReady,
   'payment_sent' => OrderStatus.paymentSent,
   'disputed' => OrderStatus.disputed,

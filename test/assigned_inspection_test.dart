@@ -27,6 +27,27 @@ class _InspectingRepository extends MockOrderRepository {
   }
 }
 
+/// Мок, в котором отчёт нового исполнителя на проверке у сервиса, а с
+/// [rework] — возвращён на доработку.
+class _ReviewRepository extends MockOrderRepository {
+  _ReviewRepository({this.rework});
+
+  final ReportRework? rework;
+
+  @override
+  Future<Order> fetchOrder(int id) async {
+    final order = await super.fetchOrder(id);
+    return MockOrderRepository.withActions(
+      order.copyWith(
+        status: OrderStatus.reportReview,
+        reportModerated: true,
+        reportRework: rework,
+        executorDeadlineAt: DateTime.now().add(const Duration(hours: 20)),
+      ),
+    );
+  }
+}
+
 /// Разовый осмотр в интерфейсе исполнителя.
 void main() {
   Widget app(int orderId, [MockOrderRepository? repo]) => MaterialApp(
@@ -98,5 +119,35 @@ void main() {
 
     await tester.tap(find.text('Отправить отчёт клиенту'));
     expect(sent, isTrue);
+  });
+
+  testWidgets('отчёт на проверке: пояснение и никаких кнопок', (tester) async {
+    await tester.pumpWidget(app(2051, _ReviewRepository()));
+    await tester.pumpAndSettle();
+
+    // шапка-плашка и секция; пояснение — одно
+    expect(find.text('ОТЧЁТ НА ПРОВЕРКЕ'), findsNWidgets(2));
+    expect(
+      find.textContaining('Первые отчёты новых исполнителей'),
+      findsOneWidget,
+    );
+    expect(find.text('Исправить отчёт'), findsNothing);
+    expect(find.text('Отказаться от заказа'), findsNothing);
+  });
+
+  testWidgets('отчёт вернули: причина и «Исправить отчёт»', (tester) async {
+    await tester.pumpWidget(
+      app(
+        2051,
+        _ReviewRepository(
+          rework: const ReportRework(reason: 'Нет фото салона'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ОТЧЁТ НА ДОРАБОТКЕ'), findsOneWidget);
+    expect(find.textContaining('Нет фото салона'), findsOneWidget);
+    expect(find.text('Исправить отчёт'), findsOneWidget);
   });
 }

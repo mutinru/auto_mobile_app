@@ -18,6 +18,8 @@ enum NotificationType {
   purchaseReminder,
   // подбор: срок выбора исполнителя истекает через сутки
   pickDeadlineSoon,
+  // разовый осмотр: отчёт нового исполнителя на проверке у сервиса
+  reportInReview,
   // исполнителю
   executorAssigned,
   responseRejected,
@@ -33,6 +35,10 @@ enum NotificationType {
   purchaseReportDeclined,
   // заказчик выбрал другую купленную машину
   purchaseChanged,
+  // отчёт прошёл проверку сервиса и ушёл заказчику
+  reportApproved,
+  // сервис вернул отчёт на доработку — причина и срок в тексте
+  reportReturned,
   // обеим сторонам
   disputeOpened,
   disputeResolved,
@@ -82,6 +88,9 @@ const _apiValues = {
   'receipt_issued': NotificationType.receiptIssued,
   'receipt_cancelled': NotificationType.receiptCancelled,
   'complaint_resolved': NotificationType.complaintResolved,
+  'report_in_review': NotificationType.reportInReview,
+  'report_approved': NotificationType.reportApproved,
+  'report_returned': NotificationType.reportReturned,
 };
 
 NotificationType notificationTypeFromApi(String? value) =>
@@ -103,7 +112,9 @@ extension NotificationTypeX on NotificationType {
     NotificationType.reviewReceived ||
     NotificationType.paymentConfirmDue ||
     NotificationType.purchaseReportDeclined ||
-    NotificationType.purchaseChanged => false,
+    NotificationType.purchaseChanged ||
+    NotificationType.reportApproved ||
+    NotificationType.reportReturned => false,
     _ => true,
   };
 

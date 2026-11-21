@@ -389,6 +389,8 @@ class _InspectionOrderDetailScreenState
             ..._placement(order),
           if (_viewerIsCustomer && order.status == OrderStatus.awaitingDecision)
             ..._decision(order),
+          if (_viewerIsCustomer && order.status == OrderStatus.reportReview)
+            ..._review(),
           if (_viewerIsCustomer && order.status.isAwaitingPayment)
             ..._payment(order),
           // вердикт — только когда отчёт получен; до оплаты сервер его не
@@ -529,6 +531,20 @@ class _InspectionOrderDetailScreenState
     const SizedBox(height: 8),
     if (order.can(OrderAction.repost))
       CtaPrimary(label: 'Разместить заново', onPressed: () => _repost(order)),
+  ];
+
+  /// Отчёт нового исполнителя проверяет сервис: сводки и реквизитов ещё нет.
+  /// Возврат на доработку заказчик не видит — для него отчёт на проверке.
+  List<Widget> _review() => [
+    const SizedBox(height: 22),
+    const SectionHead('Отчёт на проверке'),
+    const StatusNote(
+      icon: Icons.manage_search,
+      text:
+          'Исполнитель завершил осмотр. Сервис проверяет, что отчёт '
+          'заполнен полностью, — после проверки здесь появятся сводка и '
+          'реквизиты для оплаты. Мы пришлём уведомление.',
+    ),
   ];
 
   /// Отчёт готов, идёт оплата или спор.

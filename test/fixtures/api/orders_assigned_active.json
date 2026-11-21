@@ -197,6 +197,8 @@
                     }
                 ],
                 "executor_deadline_at": null,
+                "report_moderated": false,
+                "report_rework": null,
                 "payment_sent_at": null,
                 "payment_confirmed_at": null,
                 "dispute_available_at": "2026-11-12T09:00:01.000000Z",

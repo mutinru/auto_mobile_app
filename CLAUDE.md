@@ -90,7 +90,11 @@ $ADB -s emulator-5554 exec-out screencap -p > shot.png
    (`lib/models/complaint.dart`) ↔ `App\Enums\Complaint*`; жалобы и
    блокировки — `SafetyRepository` (`store.safety`), меню «⋯» —
    `UserMenuButton`/`ComplainMenuButton`, скрытое модератором — флаги
-   `hidden`/`contentHidden` с сервера и `hiddenByModeratorText`. Незнакомое
+   `hidden`/`contentHidden` с сервера и `hiddenByModeratorText`.
+   `OrderStatus.reportReview` ↔ `OrderStatus::ReportReview` — отчёт нового
+   исполнителя на проверке у сервиса; доработку отличает только
+   `Order.reportRework` (у исполнителя), подсказку «отчёт проверят» —
+   `Order.reportModerated`: правило «кого проверяем» не считай на клиенте. Незнакомое
    значение статуса — `unknown` («обновите приложение»), а не ближайший
    знакомый статус.
 

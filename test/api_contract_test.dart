@@ -59,6 +59,8 @@ void main() {
     'order_selection_executor',
     'order_inspection_report_ready',
     'order_inspection_completed',
+    'order_inspection_report_review',
+    'order_inspection_rework',
     'inspection',
     'defects',
     'order_car_created',
@@ -299,6 +301,32 @@ void main() {
       expect(order.reportSummary?.panelsTotal, greaterThan(0));
       expect(order.cars.single.verdict, isNull);
       expect(order.payout, isNotNull);
+    });
+
+    test('order_inspection_report_review — заказчику только статус', () async {
+      final order = await serve(
+        ['order_inspection_report_review'],
+        () => orders().fetchOrder(id('order_inspection_report_review')),
+      );
+      expect(order.status, OrderStatus.reportReview);
+      expect(order.reportSummary, isNull);
+      expect(order.payout, isNull);
+      expect(order.reportRework, isNull);
+      expect(order.cars.single.verdict, isNull);
+      expect(order.can(OrderAction.markPaid), isFalse);
+    });
+
+    test('order_inspection_rework — исполнителю причина и срок', () async {
+      final order = await serve(
+        ['order_inspection_rework'],
+        () => orders().fetchOrder(id('order_inspection_rework')),
+      );
+      expect(order.status, OrderStatus.reportReview);
+      expect(order.viewerRole, ViewerRole.executor);
+      expect(order.reportModerated, isTrue);
+      expect(order.reportRework?.reason, 'Нет фото салона');
+      expect(order.executorDeadlineAt, isNotNull);
+      expect(order.can(OrderAction.finishInspection), isTrue);
     });
 
     test('order_inspection_completed — после оплаты с вердиктом', () async {
@@ -548,17 +576,20 @@ void main() {
       expect(blocked.first.user.name, 'Игорь В.');
     });
 
-    test('account_suspended — вход заблокированного: причина на экране', () async {
-      AuthService.deviceNameSource = () async => null;
-      final error = await serve(
-        ['account_suspended'],
-        () => AuthService()
-            .verifyPhoneCode('+79000000003', '4321')
-            .then<Object?>((_) => null, onError: (Object e) => e),
-      );
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).statusCode, 403);
-      expect(apiErrorText(error), contains('Аккаунт заблокирован'));
-    });
+    test(
+      'account_suspended — вход заблокированного: причина на экране',
+      () async {
+        AuthService.deviceNameSource = () async => null;
+        final error = await serve(
+          ['account_suspended'],
+          () => AuthService()
+              .verifyPhoneCode('+79000000003', '4321')
+              .then<Object?>((_) => null, onError: (Object e) => e),
+        );
+        expect(error, isA<ApiException>());
+        expect((error as ApiException).statusCode, 403);
+        expect(apiErrorText(error), contains('Аккаунт заблокирован'));
+      },
+    );
   });
 }

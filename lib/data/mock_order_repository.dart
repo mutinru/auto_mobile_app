@@ -221,7 +221,10 @@ class MockOrderRepository implements OrderRepository {
           o.status == OrderStatus.scheduled &&
           o.cars.isNotEmpty)
         OrderAction.startInspection,
-      if (hasExecutor && o.isInspection && o.status == OrderStatus.inspecting)
+      // осмотр идёт или отчёт вернули с проверки на доработку
+      if (hasExecutor &&
+          o.isInspection &&
+          (o.status == OrderStatus.inspecting || o.reportRework != null))
         OrderAction.finishInspection,
       if (hasExecutor && o.status == OrderStatus.paymentSent)
         OrderAction.confirmPayment,
@@ -355,16 +358,21 @@ class MockOrderRepository implements OrderRepository {
   }) async {
     final order = await fetchOrder(orderId);
     final car = order.cars.first;
-    // как на бекенде: заказ не закрывается, отчёт ждёт оплаты
+    // как на бекенде: заказ не закрывается, отчёт ждёт оплаты; отчёт нового
+    // исполнителя (report_moderated) — сначала на проверку, без сводки
+    final review = order.reportModerated;
     final updated = order.copyWith(
-      status: OrderStatus.reportReady,
-      payout: MockFixtures.payout,
-      reportSummary: const ReportSummary(
-        panelsTotal: 17,
-        panelsInspected: 17,
-        defectsCount: 2,
-        photosCount: 5,
-      ),
+      status: review ? OrderStatus.reportReview : OrderStatus.reportReady,
+      clearReportRework: true,
+      payout: review ? null : MockFixtures.payout,
+      reportSummary: review
+          ? null
+          : const ReportSummary(
+              panelsTotal: 17,
+              panelsInspected: 17,
+              defectsCount: 2,
+              photosCount: 5,
+            ),
       cars: [
         OrderCar(
           id: car.id,

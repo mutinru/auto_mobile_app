@@ -322,9 +322,11 @@ class _AssignedInspectionScreenState extends State<AssignedInspectionScreen>
             const SizedBox(height: 10),
             RouteButton(order: order),
           ],
+          // срок есть и у доработки отчёта после проверки
           if (order.executorDeadlineAt != null &&
               (order.status == OrderStatus.scheduled ||
-                  order.status == OrderStatus.inspecting)) ...[
+                  order.status == OrderStatus.inspecting ||
+                  order.reportRework != null)) ...[
             const SizedBox(height: 10),
             DeadlineCountdown(deadline: order.executorDeadlineAt!),
           ],
@@ -354,6 +356,29 @@ class _AssignedInspectionScreenState extends State<AssignedInspectionScreen>
   List<Widget> _payment(Order order) {
     final price = order.price == null ? '' : ' ${money(order.price!)} ₽';
     return switch (order.status) {
+      // вернули на доработку — причина с сервера (report_rework)
+      OrderStatus.reportReview when order.reportRework != null => [
+        const SizedBox(height: 22),
+        const SectionHead('Отчёт на доработке'),
+        StatusNote(
+          icon: Icons.assignment_return_outlined,
+          text:
+              'Сервис вернул отчёт: «${order.reportRework!.reason}». '
+              'Исправьте и снова завершите осмотр до срока — иначе '
+              'засчитается срыв. Заказчик видит, что отчёт на проверке.',
+        ),
+      ],
+      OrderStatus.reportReview => const [
+        SizedBox(height: 22),
+        SectionHead('Отчёт на проверке'),
+        StatusNote(
+          icon: Icons.manage_search,
+          text:
+              'Первые отчёты новых исполнителей сервис проверяет на '
+              'полноту. После проверки заказчик увидит сводку и реквизиты '
+              'для оплаты, а если что-то нужно исправить — пришлём причину.',
+        ),
+      ],
       OrderStatus.reportReady => [
         const SizedBox(height: 22),
         const SectionHead('Оплата'),
@@ -437,6 +462,20 @@ class _AssignedInspectionScreenState extends State<AssignedInspectionScreen>
             ],
           ),
         ],
+      // доработка после проверки: исправить и снова завершить
+      OrderStatus.reportReview when order.can(OrderAction.finishInspection) => [
+        BottomCta(
+          children: [
+            CtaPrimary(
+              label: 'Исправить отчёт',
+              icon: Icons.edit_outlined,
+              onPressed: canOpen && inspectionId != null
+                  ? () => _openInspection(inspectionId)
+                  : null,
+            ),
+          ],
+        ),
+      ],
       // спор — только когда сервер открыл окно (сутки без оплаты);
       // до того срок виден в подсказке над кнопками
       OrderStatus.reportReady when order.canDispute => [

@@ -81,6 +81,8 @@ class Order {
     this.purchaseEditableUntil,
     this.closeReason,
     this.closesAt,
+    this.reportModerated = false,
+    this.reportRework,
   });
 
   final int id;
@@ -298,6 +300,16 @@ class Order {
   /// Почему подбор закрыт без покупки (статус closed); null — не закрыт.
   final SelectionCloseReason? closeReason;
 
+  /// Исполнителю разового осмотра: его отчёт уйдёт на проверку сервису
+  /// (первые отчёты нового исполнителя) — подсказка перед «Завершить».
+  /// Решает сервер (`User::reportsNeedModeration`), заказчику не приходит.
+  final bool reportModerated;
+
+  /// Исполнителю: сервис вернул отчёт на доработку — причина; срок —
+  /// [executorDeadlineAt]. Статус при этом [OrderStatus.reportReview], а
+  /// заказчик видит «на проверке». null — отчёт не возвращали.
+  final ReportRework? reportRework;
+
   /// Когда подбор без движения закроется сам — сервер отдаёт только после
   /// предупреждения; null — не закроется или ещё не скоро.
   final DateTime? closesAt;
@@ -422,6 +434,10 @@ class Order {
     // заказчик ответил на сообщение о покупке или закрыл подбор
     bool clearPurchaseReport = false,
     DateTime? purchaseEditableUntil,
+    bool? reportModerated,
+    ReportRework? reportRework,
+    // отчёт снова отправлен — доработки больше нет
+    bool clearReportRework = false,
   }) => Order(
     id: id,
     kind: kind,
@@ -493,6 +509,10 @@ class Order {
     purchaseEditableUntil: purchaseEditableUntil ?? this.purchaseEditableUntil,
     closeReason: closeReason,
     closesAt: closesAt,
+    reportModerated: reportModerated ?? this.reportModerated,
+    reportRework: clearReportRework
+        ? null
+        : (reportRework ?? this.reportRework),
   );
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -585,10 +605,29 @@ class Order {
     purchaseEditableUntil: _date(json['purchase_editable_until']),
     closeReason: selectionCloseReasonFromApi(json['close_reason'] as String?),
     closesAt: _date(json['closes_at']),
+    reportModerated: json['report_moderated'] as bool? ?? false,
+    reportRework: json['report_rework'] is Map<String, dynamic>
+        ? ReportRework.fromJson(json['report_rework'] as Map<String, dynamic>)
+        : null,
   );
 
   static DateTime? _date(Object? value) =>
       value is String ? DateTime.parse(value).toLocal() : null;
+}
+
+/// Отчёт разового осмотра вернули с проверки на доработку: что исправить.
+class ReportRework {
+  const ReportRework({required this.reason, this.returnedAt});
+
+  final String reason;
+  final DateTime? returnedAt;
+
+  factory ReportRework.fromJson(Map<String, dynamic> json) => ReportRework(
+    reason: json['reason'] as String? ?? '',
+    returnedAt: json['returned_at'] is String
+        ? DateTime.parse(json['returned_at'] as String).toLocal()
+        : null,
+  );
 }
 
 /// Сообщение исполнителя подбора «заказчик купил эту машину», ждущее ответа

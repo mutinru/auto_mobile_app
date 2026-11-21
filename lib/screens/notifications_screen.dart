@@ -366,6 +366,9 @@ class _NotificationCard extends StatelessWidget {
     NotificationType.receiptIssued => Icons.receipt_long_outlined,
     NotificationType.receiptCancelled => Icons.receipt_long_outlined,
     NotificationType.complaintResolved => Icons.flag_outlined,
+    NotificationType.reportInReview => Icons.manage_search,
+    NotificationType.reportApproved => Icons.verified_outlined,
+    NotificationType.reportReturned => Icons.assignment_return_outlined,
     NotificationType.unknown => Icons.notifications_none,
   };
 
@@ -375,7 +378,8 @@ class _NotificationCard extends StatelessWidget {
     NotificationType.receiptIssued ||
     NotificationType.reportOpened ||
     NotificationType.orderCompleted ||
-    NotificationType.disputeResolved => c.statusDone,
+    NotificationType.disputeResolved ||
+    NotificationType.reportApproved => c.statusDone,
     NotificationType.executorReleased ||
     NotificationType.inspectionDatePassed ||
     NotificationType.deadlineSoon ||
@@ -387,7 +391,9 @@ class _NotificationCard extends StatelessWidget {
     NotificationType.purchaseReminder ||
     NotificationType.pickDeadlineSoon ||
     NotificationType.purchaseChanged ||
-    NotificationType.selectionCloseSoon => c.statusProgress,
+    NotificationType.selectionCloseSoon ||
+    NotificationType.reportInReview ||
+    NotificationType.reportReturned => c.statusProgress,
     NotificationType.orderCancelled ||
     NotificationType.orderAutoCancelled ||
     NotificationType.deadlineMissed ||
