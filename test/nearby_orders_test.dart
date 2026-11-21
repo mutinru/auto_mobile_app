@@ -222,13 +222,14 @@ void main() {
     expect(find.text('Ваш отклик'), findsOneWidget);
     expect(find.text('9 000 ₽'), findsOneWidget);
     expect(find.textContaining('2 отклика'), findsOneWidget);
-    final button = tester.widget<ElevatedButton>(
+    // повторно не откликнуться — только отозвать свой ждущий отклик
+    final button = tester.widget<OutlinedButton>(
       find.ancestor(
-        of: find.text('Вы откликнулись'),
-        matching: find.byType(ElevatedButton),
+        of: find.text('Вы откликнулись · отозвать'),
+        matching: find.byType(OutlinedButton),
       ),
     );
-    expect(button.onPressed, isNull);
+    expect(button.onPressed, isNotNull);
   });
 
   testWidgets('фильтр «Мало откликов» оставляет заказ с одним откликом', (

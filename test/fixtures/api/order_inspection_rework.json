@@ -130,6 +130,7 @@
                 "finish_inspection": true,
                 "confirm_payment": false,
                 "respond": false,
+                "withdraw_response": false,
                 "review": false
             },
             "completed_at": null,

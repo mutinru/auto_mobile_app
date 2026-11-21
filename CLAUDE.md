@@ -97,10 +97,13 @@ $ADB -s emulator-5554 exec-out screencap -p > shot.png
    `Order.reportModerated`: правило «кого проверяем» не считай на клиенте. Незнакомое
    значение статуса — `unknown` («обновите приложение»), а не ближайший
    знакомый статус.
-   Доступ к заказам платных городов: `ExecutorAccessState`, `ExecutorPlanKind`
-   (`lib/models/executor_access.dart`) ↔ `App\Enums\ExecutorAccessState`,
-   `ExecutorPlanKind`, `OrderAction.respond` ↔ ключ `respond`
-   `OrderActions`, типы `cityPaidSoon`/`subscriptionEnding`/`packLastOrder`.
+   Доступ к заказам платных городов: `ExecutorAccessState` (с `reserved`),
+   `ExecutorPlanKind` (`lib/models/executor_access.dart`) ↔
+   `App\Enums\ExecutorAccessState`, `ExecutorPlanKind`, `OrderAction.respond`
+   и `withdrawResponse` ↔ ключи `respond`/`withdraw_response` `OrderActions`,
+   `OrderResponseStatus.withdrawn` ↔ `OrderResponseStatus::Withdrawn`,
+   `ExecutorAccessSummary.reserved` ↔ `reserved` в `/me`, типы
+   `cityPaidSoon`/`subscriptionEnding`/`packLastOrder`.
 
 ## Ловушки
 
@@ -429,7 +432,12 @@ README перечисляет ограничения приложения; зд�
   (`respondLocked` — значок «По подписке», кнопка ведёт на тарифы), остаток —
   `CurrentUser.executorAccess` (`/me`), плашка ленты — `availableLocked`
   (`meta.locked`). Не вычисляй платность по городу и не считай остаток пакета
-  на клиенте. Тарифы, покупки и возврат — `ExecutorAccessRepository`
+  на клиенте. Резерв (ждущий отклик на платный заказ занимает заказ
+  остатка) считает сервер: «всё занято» — `respondReserved`, свободно —
+  `ExecutorAccessSummary.available`; отозвать отклик — только по
+  `Order.canWithdrawResponse` (`OrderStore.withdrawResponse`), после отклика
+  и отзыва на платный заказ лента и `/me` перечитываются.
+  Тарифы, покупки и возврат — `ExecutorAccessRepository`
   (`store.executorAccess`), экран — `openExecutorAccess`; цены и сумму
   возврата (`refundAmountNow`) не хардкодь и не досчитывай.
 - **Можно ли откликнуться — `Order.canViewerRespond`**, подпись кнопки —

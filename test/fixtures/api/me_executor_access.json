@@ -36,7 +36,8 @@
                 "trial_total": 0,
                 "trial_left": 0,
                 "subscription_until": "2026-12-11T09:01:00+00:00",
-                "pack_left": 0
+                "pack_left": 0,
+                "reserved": 0
             }
         }
     }

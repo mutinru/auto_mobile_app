@@ -135,12 +135,21 @@ class MockOrderRepository implements OrderRepository {
 
   /// Как бекенд (OrderResource): не заказчику — только свой отклик,
   /// в responsesCount — отклики в игре, без устаревших после переноса.
-  static Order _asExecutor(Order o) => o.copyWith(
-    responses: o.responses
+  /// Отозвать можно свой ждущий отклик (ключ `withdraw_response`).
+  static Order _asExecutor(Order o) {
+    final mine = o.responses
         .where((r) => r.executor.id == MockFixtures.me.id)
-        .toList(),
-    responsesCount: o.responses.where((r) => r.status.isActive).length,
-  );
+        .toList();
+    return o.copyWith(
+      responses: mine,
+      responsesCount: o.responses.where((r) => r.status.isActive).length,
+      actions: _set(
+        o.actions,
+        OrderAction.withdrawResponse,
+        mine.any((r) => r.status == OrderResponseStatus.pending),
+      ),
+    );
+  }
 
   @override
   Future<List<Order>> fetchAssignedOrders() async => _orders
@@ -418,6 +427,30 @@ class MockOrderRepository implements OrderRepository {
           message: message,
           executor: MockFixtures.me,
         ),
+      ],
+    );
+    _replace(updated);
+    return _asExecutor(updated);
+  }
+
+  @override
+  Future<Order> withdrawResponse(int orderId) async {
+    final order = await fetchOrder(orderId);
+    // как Order::withdrawResponse(): свой ждущий отклик — отозван
+    final updated = order.copyWith(
+      responses: [
+        for (final r in order.responses)
+          r.executor.id == MockFixtures.me.id &&
+                  r.status == OrderResponseStatus.pending
+              ? OrderResponse(
+                  id: r.id,
+                  status: OrderResponseStatus.withdrawn,
+                  proposedPrice: r.proposedPrice,
+                  message: r.message,
+                  hidden: r.hidden,
+                  executor: r.executor,
+                )
+              : r,
       ],
     );
     _replace(updated);

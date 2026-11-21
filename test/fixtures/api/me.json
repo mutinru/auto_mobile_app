@@ -40,7 +40,8 @@
                 "trial_total": 5,
                 "trial_left": 5,
                 "subscription_until": null,
-                "pack_left": 0
+                "pack_left": 0,
+                "reserved": 0
             }
         }
     }

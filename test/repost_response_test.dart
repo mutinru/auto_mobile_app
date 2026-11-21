@@ -115,6 +115,6 @@ void main() {
     expect(updated.responses.single.id, 9);
     expect(updated.responses.single.status, OrderResponseStatus.pending);
     expect(updated.responses.single.proposedPrice, 4200);
-    expect(find.text('Вы откликнулись'), findsOneWidget);
+    expect(find.text('Вы откликнулись · отозвать'), findsOneWidget);
   });
 }

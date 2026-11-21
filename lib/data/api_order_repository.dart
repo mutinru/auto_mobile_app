@@ -207,6 +207,10 @@ class ApiOrderRepository implements OrderRepository {
   }
 
   @override
+  Future<Order> withdrawResponse(int orderId) =>
+      _orderAction('/orders/$orderId/responses/withdraw');
+
+  @override
   Future<Order> declineOrder(int orderId) =>
       _orderAction('/orders/$orderId/decline');
 

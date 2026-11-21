@@ -53,7 +53,8 @@
             "viewer_role": null,
             "executor_access": "locked",
             "actions": {
-                "respond": false
+                "respond": false,
+                "withdraw_response": false
             },
             "completed_at": null,
             "cancelled_at": null,

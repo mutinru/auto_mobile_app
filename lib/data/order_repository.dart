@@ -93,6 +93,11 @@ abstract class OrderRepository {
     Payout? payout,
   });
 
+  /// Исполнитель отзывает свой ждущий отклик (`OrderAction.withdrawResponse`):
+  /// освобождает место в остатке пакета; на этот заказ — снова только после
+  /// переноса даты.
+  Future<Order> withdrawResponse(int orderId);
+
   /// Исполнитель отказывается от разового осмотра (до «отчёт готов»):
   /// заказ возвращается к остальным откликам.
   Future<Order> declineOrder(int orderId);

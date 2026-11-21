@@ -79,6 +79,8 @@ class ProfileRolesSection extends StatelessWidget {
       if (a.hasSubscription) 'подписка до ${dayMonth(a.subscriptionUntil!)}',
       if (a.packLeft > 0) 'в пакетах ${a.packLeft}',
       if (a.trialTotal > 0) 'бесплатных ${a.trialLeft} из ${a.trialTotal}',
+      if (!a.hasSubscription && a.reserved > 0)
+        'занято откликами ${a.reserved}',
     ];
     return parts.isEmpty
         ? 'Подписка и пакеты для платных городов'

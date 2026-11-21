@@ -206,6 +206,7 @@ class Order {
     OrderResponseStatus.outdated => 'Откликнуться снова',
     OrderResponseStatus.declined => 'Вы отказались',
     OrderResponseStatus.expired => 'Вы не успели',
+    OrderResponseStatus.withdrawn => 'Отклик отозван',
     _ => 'Вы откликнулись',
   };
 
@@ -320,6 +321,16 @@ class Order {
 
   /// Откликнуться нельзя, пока не куплен доступ (значок «По подписке»).
   bool get respondLocked => executorAccess == ExecutorAccessState.locked;
+
+  /// Остаток бесплатных и пакетных заказов весь занят ждущими откликами
+  /// (резерв сервера): откликнуться — после выбора, отзыва или покупки.
+  bool get respondReserved => executorAccess == ExecutorAccessState.reserved;
+
+  /// Откликнуться мешает доступ — кнопка отклика ведёт на «Доступ к заказам».
+  bool get respondNeedsAccess => respondLocked || respondReserved;
+
+  /// Свой ждущий отклик можно отозвать (`withdraw_response`, правило сервера).
+  bool get canWithdrawResponse => can(OrderAction.withdrawResponse);
 
   /// Когда подбор без движения закроется сам — сервер отдаёт только после
   /// предупреждения; null — не закроется или ещё не скоро.

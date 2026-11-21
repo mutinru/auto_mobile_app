@@ -12,7 +12,9 @@ import '../state/verification_status.dart';
 import '../theme/app_colors.dart';
 import '../util/ru_plural.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/api_error.dart';
 import '../widgets/complaint_sheet.dart';
+import '../widgets/confirm_sheet.dart';
 import '../widgets/load_more.dart';
 import '../widgets/nearby_filter_sheet.dart';
 import '../widgets/notification_bell.dart';
@@ -152,20 +154,67 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Отклик отправлен')));
+      await _afterReserveChange(order);
     }
   }
 
+  /// Отозвать свой отклик: освобождает место в остатке пакета (резерв
+  /// сервера), на этот заказ — снова только после переноса даты.
+  Future<void> _withdraw(Order order) async {
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Отозвать отклик?',
+      text:
+          order.executorAccess == ExecutorAccessState.trial ||
+              order.executorAccess == ExecutorAccessState.pack
+          ? 'Заказчик больше не сможет вас выбрать, а заказ из бесплатных или '
+                'пакета освободится для другого отклика. Откликнуться на этот '
+                'заказ снова будет нельзя.'
+          : 'Заказчик больше не сможет вас выбрать. Откликнуться на этот заказ '
+                'снова будет нельзя.',
+      confirmLabel: 'Отозвать',
+    );
+    if (!ok || !mounted) return;
+    try {
+      await widget.store.withdrawResponse(order.id);
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Отклик отозван')));
+    await _afterReserveChange(order);
+  }
+
+  /// Отклик на платный заказ занял или освободил заказ остатка — остаток в
+  /// профиле и значки остальных карточек считает сервер, перечитываем.
+  Future<void> _afterReserveChange(Order order) async {
+    final paid =
+        order.executorAccess == ExecutorAccessState.trial ||
+        order.executorAccess == ExecutorAccessState.pack;
+    if (!paid) return;
+    await widget.auth?.refreshUser();
+    if (mounted) await _feed.reload();
+  }
+
   /// Что спишется, если заказчик выберет: состояние заказа считает сервер
-  /// (`executor_access`), остаток — из профиля. Отклик ничего не списывает.
+  /// (`executor_access`), остаток — из профиля. Отклик ничего не списывает,
+  /// но до выбора или отзыва занимает один заказ остатка (резерв сервера).
   String? _accessNote(Order order) {
     final summary = widget.auth?.user?.executorAccess;
+    final rest = summary == null
+        ? ''
+        : ' Свободно: ${summary.available} из '
+              '${summary.trialLeft + summary.packLeft}'
+              '${summary.reserved > 0 ? ', занято откликами: ${summary.reserved}' : ''}.';
+    const hold =
+        ' Пока ждёте выбора, отклик занимает один заказ — отозвать можно в ленте.';
     return switch (order.executorAccess) {
-      ExecutorAccessState.trial =>
-        'Если вас выберут — бесплатно.'
-            '${summary == null ? '' : ' Осталось бесплатных: ${summary.trialLeft} из ${summary.trialTotal}.'}',
+      ExecutorAccessState.trial => 'Если вас выберут — бесплатно.$rest$hold',
       ExecutorAccessState.pack =>
-        'Если вас выберут, спишется 1 заказ из пакета.'
-            '${summary == null ? '' : ' Осталось: ${summary.packLeft}.'}',
+        'Если вас выберут, спишется 1 заказ из пакета.$rest$hold',
       _ => null,
     };
   }
@@ -330,6 +379,7 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
               canRespond: _canRespond,
               onRespond: () => _respond(order),
               onLocked: _openAccess,
+              onWithdraw: () => _withdraw(order),
               // заблокированного заказчика сервер из ленты убирает — перечитываем
               menu: UserMenuButton(
                 repository: widget.store.safety,

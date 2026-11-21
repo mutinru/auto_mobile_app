@@ -321,6 +321,9 @@ class _SummaryBox extends StatelessWidget {
         'Бесплатных назначений: ${s.trialLeft} из ${s.trialTotal}',
       if (s != null && s.packLeft > 0)
         'В пакетах: ${counted(s.packLeft, 'заказ', 'заказа', 'заказов')}',
+      // резерв: без подписки каждый ждущий отклик на платный заказ занимает заказ
+      if (s != null && !s.hasSubscription && s.reserved > 0)
+        'Занято откликами: ${s.reserved}, свободно: ${s.available}',
     ];
     return Container(
       margin: const EdgeInsets.only(top: 6),

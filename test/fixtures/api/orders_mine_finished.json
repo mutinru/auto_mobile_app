@@ -79,6 +79,7 @@
                     "finish_inspection": false,
                     "confirm_payment": false,
                     "respond": false,
+                    "withdraw_response": false,
                     "review": false
                 },
                 "completed_at": null,
@@ -169,6 +170,7 @@
                     "finish_inspection": false,
                     "confirm_payment": false,
                     "respond": false,
+                    "withdraw_response": false,
                     "review": false
                 },
                 "purchase_report": null,
@@ -296,6 +298,7 @@
                     "finish_inspection": false,
                     "confirm_payment": false,
                     "respond": false,
+                    "withdraw_response": false,
                     "review": false
                 },
                 "purchase_report": null,

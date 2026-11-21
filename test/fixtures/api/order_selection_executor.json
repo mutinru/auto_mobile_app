@@ -111,6 +111,7 @@
                 "finish_inspection": false,
                 "confirm_payment": false,
                 "respond": false,
+                "withdraw_response": false,
                 "review": false
             },
             "purchase_report": {

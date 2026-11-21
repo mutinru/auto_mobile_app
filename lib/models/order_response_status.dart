@@ -10,6 +10,10 @@ enum OrderResponseStatus {
   declined,
   expired,
   outdated,
+
+  /// Исполнитель отозвал отклик до выбора: место в остатке пакета свободно,
+  /// на этот заказ — снова только после переноса даты.
+  withdrawn,
 }
 
 extension OrderResponseStatusX on OrderResponseStatus {
@@ -20,6 +24,7 @@ extension OrderResponseStatusX on OrderResponseStatus {
     OrderResponseStatus.declined => 'отказался',
     OrderResponseStatus.expired => 'не успел',
     OrderResponseStatus.outdated => 'дата перенесена',
+    OrderResponseStatus.withdrawn => 'отозван',
   };
 
   /// Отклик в игре: ждёт выбора или принят (`isActive()` на бекенде).
@@ -37,5 +42,6 @@ OrderResponseStatus orderResponseStatusFromApi(String value) => switch (value) {
   'declined' => OrderResponseStatus.declined,
   'expired' => OrderResponseStatus.expired,
   'outdated' => OrderResponseStatus.outdated,
+  'withdrawn' => OrderResponseStatus.withdrawn,
   _ => OrderResponseStatus.pending,
 };

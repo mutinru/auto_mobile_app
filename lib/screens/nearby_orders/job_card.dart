@@ -17,6 +17,7 @@ class JobCard extends StatelessWidget {
     required this.canRespond,
     required this.onRespond,
     this.onLocked,
+    this.onWithdraw,
     this.here,
     this.menu,
   });
@@ -26,9 +27,13 @@ class JobCard extends StatelessWidget {
   final bool canRespond;
   final VoidCallback onRespond;
 
-  /// Заказ платного города, а доступа нет ([Order.respondLocked]): кнопка
-  /// ведёт на тарифы. null — кнопка неактивна.
+  /// Заказ платного города, а доступа нет или весь остаток занят откликами
+  /// ([Order.respondNeedsAccess]): кнопка ведёт на тарифы. null — кнопка
+  /// неактивна.
   final VoidCallback? onLocked;
+
+  /// Отозвать свой ждущий отклик ([Order.canWithdrawResponse]); null — нельзя.
+  final VoidCallback? onWithdraw;
 
   /// «⋯» — пожаловаться на заказ, заблокировать заказчика ([UserMenuButton]).
   final Widget? menu;
@@ -93,6 +98,9 @@ class JobCard extends StatelessWidget {
               if (order.respondLocked) ...[
                 const SizedBox(width: 6),
                 Pill('по подписке', color: context.colors.statusProgress),
+              ] else if (order.respondReserved) ...[
+                const SizedBox(width: 6),
+                Pill('заняты откликами', color: context.colors.statusProgress),
               ],
               const SizedBox(width: 8),
               // «Химки · 8 км» из макета; у подбора точки нет — только город.
@@ -147,36 +155,60 @@ class JobCard extends StatelessWidget {
           // .take — в макете первая кнопка заливная, остальные ghost; это
           // приём статичной картинки, в живом списке заказы равноправны
           const SizedBox(height: 9),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: order.respondLocked
-                  ? onLocked
-                  : canRespond && order.canViewerRespond
-                  ? onRespond
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.colors.modeWork,
-                foregroundColor: context.colors.modeWorkInk,
-                disabledBackgroundColor: context.colors.bg3,
-                disabledForegroundColor: context.colors.text3,
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
+          if (order.canWithdrawResponse && onWithdraw != null)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: onWithdraw,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: context.colors.text1,
+                  side: BorderSide(color: context.colors.line),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
                 ),
-                elevation: 0,
+                child: const Text(
+                  'Вы откликнулись · отозвать',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
               ),
-              child: Text(
-                order.respondLocked && order.canViewerRespond
-                    ? 'Откликнуться · тарифы'
-                    : order.respondLabel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: order.respondNeedsAccess && order.canViewerRespond
+                    ? onLocked
+                    : canRespond && order.canViewerRespond
+                    ? onRespond
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.colors.modeWork,
+                  foregroundColor: context.colors.modeWorkInk,
+                  disabledBackgroundColor: context.colors.bg3,
+                  disabledForegroundColor: context.colors.text3,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  elevation: 0,
+                ),
+                child: Text(
+                  !order.canViewerRespond
+                      ? order.respondLabel
+                      : order.respondLocked
+                      ? 'Откликнуться · тарифы'
+                      : order.respondReserved
+                      ? 'Все заказы заняты откликами · тарифы'
+                      : order.respondLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

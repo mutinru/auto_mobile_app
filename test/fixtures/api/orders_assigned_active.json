@@ -108,7 +108,8 @@
                     "start_inspection": false,
                     "finish_inspection": false,
                     "confirm_payment": false,
-                    "respond": false
+                    "respond": false,
+                    "withdraw_response": false
                 },
                 "purchase_report": {
                     "car_id": 1,
@@ -221,7 +222,8 @@
                     "start_inspection": false,
                     "finish_inspection": false,
                     "confirm_payment": false,
-                    "respond": false
+                    "respond": false,
+                    "withdraw_response": false
                 },
                 "completed_at": null,
                 "cancelled_at": null,

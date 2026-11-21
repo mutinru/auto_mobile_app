@@ -16,6 +16,10 @@ enum ExecutorAccessState {
   /// В пакетах есть заказы — при выборе спишется один.
   pack('pack'),
 
+  /// Бесплатные заказы или пакет есть, но каждый занят ждущим откликом на
+  /// платный заказ (резерв) — новый отклик после выбора, отзыва или покупки.
+  reserved('reserved'),
+
   /// Ничего нет — откликнуться можно только после покупки доступа.
   locked('locked'),
 
@@ -40,6 +44,7 @@ class ExecutorAccessSummary {
     required this.trialTotal,
     required this.trialLeft,
     required this.packLeft,
+    this.reserved = 0,
     this.subscriptionUntil,
   });
 
@@ -49,6 +54,14 @@ class ExecutorAccessSummary {
 
   /// Заказов в пакетах.
   final int packLeft;
+
+  /// Сколько бесплатных и пакетных заказов занято ждущими откликами на
+  /// платные заказы (без подписки откликов не больше остатка).
+  final int reserved;
+
+  /// Свободный остаток: на столько платных заказов ещё можно откликнуться.
+  int get available =>
+      (trialLeft + packLeft - reserved).clamp(0, trialLeft + packLeft);
 
   /// До какого момента идёт подписка; null — подписки нет.
   final DateTime? subscriptionUntil;
@@ -63,6 +76,7 @@ class ExecutorAccessSummary {
         trialTotal: (json['trial_total'] as num?)?.toInt() ?? 0,
         trialLeft: (json['trial_left'] as num?)?.toInt() ?? 0,
         packLeft: (json['pack_left'] as num?)?.toInt() ?? 0,
+        reserved: (json['reserved'] as num?)?.toInt() ?? 0,
         subscriptionUntil: json['subscription_until'] is String
             ? DateTime.tryParse(json['subscription_until'] as String)?.toLocal()
             : null,

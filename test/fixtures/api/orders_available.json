@@ -50,7 +50,8 @@
                 "viewer_role": null,
                 "executor_access": "free",
                 "actions": {
-                    "respond": true
+                    "respond": true,
+                    "withdraw_response": false
                 },
                 "completed_at": null,
                 "cancelled_at": null,
@@ -121,7 +122,8 @@
                 "viewer_role": null,
                 "executor_access": "free",
                 "actions": {
-                    "respond": false
+                    "respond": false,
+                    "withdraw_response": true
                 },
                 "completed_at": null,
                 "cancelled_at": null,

@@ -420,6 +420,17 @@ class OrderStore extends ChangeNotifier {
     return order;
   }
 
+  /// Отозвать свой отклик: заказ остаётся в ленте с ответом сервера
+  /// («Отклик отозван»), остаток доступа в профиле перечитывает экран.
+  Future<Order> withdrawResponse(int orderId) async {
+    final order = await _repository.withdrawResponse(orderId);
+    _availableOrders = [
+      for (final o in _availableOrders) o.id == orderId ? order : o,
+    ];
+    notifyListeners();
+    return order;
+  }
+
   Future<Order> fetchOrder(int id) => _repository.fetchOrder(id);
 
   Future<Order> acceptResponse(int orderId, int responseId) async {
