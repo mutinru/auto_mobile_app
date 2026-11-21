@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../data/api_client.dart';
 import '../data/auth_service.dart';
 import '../data/executor_access_repository.dart';
+import '../data/legal_repository.dart';
 import '../data/payment_repository.dart';
 import '../models/executor_access.dart';
+import '../models/legal_text.dart';
 import '../payments/payment_flow.dart';
+import 'legal_document_screen.dart';
 import '../state/order_store.dart';
 import '../theme/app_colors.dart';
 import '../util/money.dart';
@@ -26,6 +30,7 @@ Future<void> openExecutorAccess(
       repository: store.executorAccess,
       payments: store.payments,
       auth: auth,
+      legal: auth == null ? null : ApiLegalRepository(ApiClient(auth)),
     ),
   ),
 );
@@ -40,6 +45,7 @@ class ExecutorAccessScreen extends StatefulWidget {
     required this.repository,
     required this.payments,
     this.auth,
+    this.legal,
   });
 
   final ExecutorAccessRepository repository;
@@ -47,6 +53,10 @@ class ExecutorAccessScreen extends StatefulWidget {
 
   /// Сводка в шапке и её обновление после покупки. null — без сводки (тесты).
   final AuthService? auth;
+
+  /// Тексты документов: ссылка на условия (п. 4.5 соглашения). null — без
+  /// ссылки (тесты).
+  final LegalRepository? legal;
 
   @override
   State<ExecutorAccessScreen> createState() => _ExecutorAccessScreenState();
@@ -97,15 +107,21 @@ class _ExecutorAccessScreenState extends State<ExecutorAccessScreen> {
     ]);
   }
 
+  /// Оферта п. 4.5.13: покупатель — физлицо (чек «Мой налог» — на физлицо).
+  static const _buyerNote =
+      '\n\nОплачиваете как физическое лицо, в том числе самозанятый. '
+      'Условия — п. 4.5 Пользовательского соглашения.';
+
   Future<void> _buy(ExecutorPlan plan) async {
     final ok = await showConfirmSheet(
       context,
       title: '${_capitalized(plan.title)} — ${money(plan.price)} ₽',
       text: plan.kind == ExecutorPlanKind.period
           ? 'Подписка начнётся сразу или после текущей. Без автопродления: '
-                'продлеваете сами. Неиспользованные дни можно вернуть.'
+                'продлеваете сами. Неиспользованные дни можно вернуть.$_buyerNote'
           : 'Заказ из пакета списывается, только когда заказчик выбирает вас. '
-                'Пока идёт подписка, пакет не тратится. Заказы не сгорают по времени.',
+                'Пока идёт подписка, пакет не тратится. Заказы не сгорают по времени.'
+                '$_buyerNote',
       confirmLabel: 'Оплатить',
     );
     if (!ok || !mounted) return;
@@ -240,6 +256,22 @@ class _ExecutorAccessScreenState extends State<ExecutorAccessScreen> {
                           ),
                       ],
                     ],
+                    if (widget.legal case final legal?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 18),
+                        child: TextButton(
+                          onPressed: () => openLegalDocument(
+                            context,
+                            legal,
+                            LegalDocument.terms,
+                          ),
+                          child: const Text(
+                            'Условия подписки, пакетов и возврата — '
+                            'п. 4.5 Пользовательского соглашения',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
