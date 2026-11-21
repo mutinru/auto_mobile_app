@@ -1,3 +1,4 @@
+import '../models/executor_access.dart';
 import '../models/inspection_verdict.dart';
 import '../models/order.dart';
 import '../models/order_status.dart';
@@ -35,18 +36,22 @@ class MockBackend {
       amount: amount,
       purpose: purpose,
       orderId: orderId,
-      description: purpose == 'vin_report'
-          ? 'Готовые отчёты по VIN'
-          : 'Размещение заказа',
+      description: switch (purpose) {
+        'vin_report' => 'Готовые отчёты по VIN',
+        'executor_access' => 'Доступ к заказам',
+        _ => 'Размещение заказа',
+      },
       createdAt: DateTime.now(),
       checkout: PaymentCheckout(
         method: CheckoutMethod.sdk,
         provider: 'yookassa',
         clientKey: 'test_client_key',
         shopId: '000000',
-        title: purpose == 'vin_report'
-            ? 'Готовые отчёты по VIN'
-            : 'Размещение осмотра',
+        title: switch (purpose) {
+          'vin_report' => 'Готовые отчёты по VIN',
+          'executor_access' => 'Доступ к заказам',
+          _ => 'Размещение осмотра',
+        },
         amount: amount,
         paymentMethods: const ['bank_card', 'sberbank', 'sbp'],
       ),
@@ -108,6 +113,78 @@ class MockBackend {
         ],
       );
 
+  // --- доступ исполнителя к заказам ---
+
+  /// Тарифы, как стартовые на сервере.
+  final executorPlans = <ExecutorPlan>[
+    const ExecutorPlan(
+      code: 'period_1m',
+      kind: ExecutorPlanKind.period,
+      price: 100,
+      title: '1 месяц',
+      months: 1,
+    ),
+    const ExecutorPlan(
+      code: 'period_3m',
+      kind: ExecutorPlanKind.period,
+      price: 270,
+      title: '3 месяца',
+      months: 3,
+    ),
+    const ExecutorPlan(
+      code: 'pack_5',
+      kind: ExecutorPlanKind.pack,
+      price: 100,
+      title: 'пакет на 5 заказов',
+      orders: 5,
+    ),
+    const ExecutorPlan(
+      code: 'pack_10',
+      kind: ExecutorPlanKind.pack,
+      price: 180,
+      title: 'пакет на 10 заказов',
+      orders: 10,
+    ),
+  ];
+
+  /// Покупки исполнителя, новые сверху.
+  final entitlements = <ExecutorEntitlement>[];
+
+  /// false — покупка доступа ждёт оплаты формой SDK, как с провайдером.
+  bool executorAccessPaidInstantly = true;
+  int _entitlementSeq = 300;
+
+  /// Новая покупка тарифа: оплаченная сразу или с платежом.
+  ExecutorEntitlement startEntitlement(ExecutorPlan plan) {
+    final paid = executorAccessPaidInstantly;
+    final now = DateTime.now();
+    final entitlement = ExecutorEntitlement(
+      id: ++_entitlementSeq,
+      kind: plan.kind,
+      status: paid ? EntitlementStatus.active : EntitlementStatus.pending,
+      title: plan.title,
+      price: plan.price,
+      ordersTotal: plan.orders,
+      ordersLeft: plan.orders,
+      startsAt: paid ? now : null,
+      endsAt: paid && plan.months != null
+          ? DateTime(now.year, now.month + plan.months!, now.day)
+          : null,
+      paidAt: paid ? now : null,
+      refundAmountNow: paid ? plan.price : null,
+      payment: paid ? null : startPayment(plan.price, 'executor_access'),
+    );
+    entitlements.insert(0, entitlement);
+    return entitlement;
+  }
+
+  /// Заменить покупку (оплата, возврат).
+  ExecutorEntitlement replaceEntitlement(ExecutorEntitlement updated) {
+    final i = entitlements.indexWhere((e) => e.id == updated.id);
+    if (i != -1) entitlements[i] = updated;
+    return updated;
+  }
+
   /// Платёж проведён формой SDK — как сервер: размещение удерживается и
   /// публикует заказ (Order::paymentSucceeded), VIN списывается и закрывает
   /// покупку.
@@ -145,6 +222,28 @@ class MockBackend {
           clearPendingPayment: true,
         ),
       );
+    }
+    if (payment.purpose == 'executor_access') {
+      final pending = entitlements
+          .where((e) => e.payment?.id == payment.id)
+          .firstOrNull;
+      if (pending != null) {
+        final now = DateTime.now();
+        replaceEntitlement(
+          ExecutorEntitlement(
+            id: pending.id,
+            kind: pending.kind,
+            status: EntitlementStatus.active,
+            title: pending.title,
+            price: pending.price,
+            ordersTotal: pending.ordersTotal,
+            ordersLeft: pending.ordersTotal,
+            startsAt: now,
+            paidAt: now,
+            refundAmountNow: pending.price,
+          ),
+        );
+      }
     }
     if (payment.purpose == 'vin_report' &&
         unpaidVinPurchases.remove(payment.id) != null) {

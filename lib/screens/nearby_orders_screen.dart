@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/auth_service.dart';
 import '../models/complaint.dart';
+import '../models/executor_access.dart';
 import '../models/order.dart';
 import '../state/nearby_feed_controller.dart';
 import '../state/nearby_filter_store.dart';
@@ -9,6 +10,7 @@ import '../state/notification_scope.dart';
 import '../state/order_store.dart';
 import '../state/verification_status.dart';
 import '../theme/app_colors.dart';
+import '../util/ru_plural.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/complaint_sheet.dart';
 import '../widgets/load_more.dart';
@@ -23,6 +25,7 @@ import 'nearby_orders/feed_states.dart';
 import 'nearby_orders/filter_row.dart';
 import 'nearby_orders/job_card.dart';
 import 'nearby_orders/verification_gate.dart';
+import 'executor_access_screen.dart';
 import 'notifications_screen.dart';
 import 'verification_screen.dart';
 
@@ -133,6 +136,7 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
       context,
       order: order,
       requiresPayout: requiresPayout,
+      accessNote: _accessNote(order),
       onSubmit: (price, message, payout) async {
         await widget.store.respondToOrder(
           order.id,
@@ -149,6 +153,27 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
         context,
       ).showSnackBar(const SnackBar(content: Text('Отклик отправлен')));
     }
+  }
+
+  /// Что спишется, если заказчик выберет: состояние заказа считает сервер
+  /// (`executor_access`), остаток — из профиля. Отклик ничего не списывает.
+  String? _accessNote(Order order) {
+    final summary = widget.auth?.user?.executorAccess;
+    return switch (order.executorAccess) {
+      ExecutorAccessState.trial =>
+        'Если вас выберут — бесплатно.'
+            '${summary == null ? '' : ' Осталось бесплатных: ${summary.trialLeft} из ${summary.trialTotal}.'}',
+      ExecutorAccessState.pack =>
+        'Если вас выберут, спишется 1 заказ из пакета.'
+            '${summary == null ? '' : ' Осталось: ${summary.packLeft}.'}',
+      _ => null,
+    };
+  }
+
+  /// Тарифы: после покупки лента перечитывается — заказы откроются.
+  Future<void> _openAccess() async {
+    await openExecutorAccess(context, store: widget.store, auth: widget.auth);
+    if (mounted) await widget.store.loadAvailableOrders();
   }
 
   /// С экрана верификации могли вернуться пройдя шаги — перечитываем.
@@ -270,6 +295,19 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
             )
           else if (gate == null && verification.error != null)
             VerificationRetry(onRetry: verification.refresh),
+          // платные заказы без доступа — одна плашка над лентой, а не только значки
+          if (store.availableLocked > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ActionCard(
+                icon: Icons.lock_outline,
+                title: 'Заказы по подписке · Тарифы',
+                subtitle:
+                    '${counted(store.availableLocked, 'заказ', 'заказа', 'заказов')} '
+                    'в платных городах — откликнуться можно по подписке или пакету',
+                onTap: _openAccess,
+              ),
+            ),
           if (_feed.nearUnavailable)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -291,6 +329,7 @@ class _NearbyOrdersScreenState extends State<NearbyOrdersScreen> {
               here: _feed.here,
               canRespond: _canRespond,
               onRespond: () => _respond(order),
+              onLocked: _openAccess,
               // заблокированного заказчика сервер из ленты убирает — перечитываем
               menu: UserMenuButton(
                 repository: widget.store.safety,

@@ -107,7 +107,8 @@
                     "release": true,
                     "start_inspection": false,
                     "finish_inspection": false,
-                    "confirm_payment": false
+                    "confirm_payment": false,
+                    "respond": false
                 },
                 "purchase_report": {
                     "car_id": 1,
@@ -219,7 +220,8 @@
                     "release": false,
                     "start_inspection": false,
                     "finish_inspection": false,
-                    "confirm_payment": false
+                    "confirm_payment": false,
+                    "respond": false
                 },
                 "completed_at": null,
                 "cancelled_at": null,

@@ -1,0 +1,68 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/executor/plans",
+        "as": "executor"
+    },
+    "status": 200,
+    "body": {
+        "data": [
+            {
+                "id": "period_1m",
+                "kind": "period",
+                "months": 1,
+                "orders": null,
+                "price": 100,
+                "title": "1 месяц"
+            },
+            {
+                "id": "period_3m",
+                "kind": "period",
+                "months": 3,
+                "orders": null,
+                "price": 270,
+                "title": "3 месяца"
+            },
+            {
+                "id": "period_6m",
+                "kind": "period",
+                "months": 6,
+                "orders": null,
+                "price": 510,
+                "title": "6 месяцев"
+            },
+            {
+                "id": "period_12m",
+                "kind": "period",
+                "months": 12,
+                "orders": null,
+                "price": 960,
+                "title": "12 месяцев"
+            },
+            {
+                "id": "pack_5",
+                "kind": "pack",
+                "months": null,
+                "orders": 5,
+                "price": 100,
+                "title": "пакет на 5 заказов"
+            },
+            {
+                "id": "pack_10",
+                "kind": "pack",
+                "months": null,
+                "orders": 10,
+                "price": 180,
+                "title": "пакет на 10 заказов"
+            },
+            {
+                "id": "pack_50",
+                "kind": "pack",
+                "months": null,
+                "orders": 50,
+                "price": 800,
+                "title": "пакет на 50 заказов"
+            }
+        ]
+    }
+}

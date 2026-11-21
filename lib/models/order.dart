@@ -1,3 +1,4 @@
+import 'executor_access.dart';
 import 'inspection_verdict.dart';
 import 'order_car.dart';
 import 'order_kind.dart';
@@ -83,6 +84,7 @@ class Order {
     this.closesAt,
     this.reportModerated = false,
     this.reportRework,
+    this.executorAccess,
   });
 
   final int id;
@@ -310,6 +312,15 @@ class Order {
   /// заказчик видит «на проверке». null — отчёт не возвращали.
   final ReportRework? reportRework;
 
+  /// Исполнителю, который смотрит открытый заказ: чем он откликнется
+  /// (`executor_access`). [ExecutorAccessState.locked] — заказ платного
+  /// города, а подписки, пакета и бесплатных назначений нет: «Откликнуться»
+  /// ведёт на тарифы. Правило считает сервер; заказчику — null.
+  final ExecutorAccessState? executorAccess;
+
+  /// Откликнуться нельзя, пока не куплен доступ (значок «По подписке»).
+  bool get respondLocked => executorAccess == ExecutorAccessState.locked;
+
   /// Когда подбор без движения закроется сам — сервер отдаёт только после
   /// предупреждения; null — не закроется или ещё не скоро.
   final DateTime? closesAt;
@@ -438,6 +449,7 @@ class Order {
     ReportRework? reportRework,
     // отчёт снова отправлен — доработки больше нет
     bool clearReportRework = false,
+    ExecutorAccessState? executorAccess,
   }) => Order(
     id: id,
     kind: kind,
@@ -513,6 +525,7 @@ class Order {
     reportRework: clearReportRework
         ? null
         : (reportRework ?? this.reportRework),
+    executorAccess: executorAccess ?? this.executorAccess,
   );
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
@@ -609,6 +622,7 @@ class Order {
     reportRework: json['report_rework'] is Map<String, dynamic>
         ? ReportRework.fromJson(json['report_rework'] as Map<String, dynamic>)
         : null,
+    executorAccess: ExecutorAccessState.fromApi(json['executor_access']),
   );
 
   static DateTime? _date(Object? value) =>

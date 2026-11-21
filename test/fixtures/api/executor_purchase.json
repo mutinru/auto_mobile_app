@@ -1,0 +1,47 @@
+{
+    "request": {
+        "method": "POST",
+        "path": "/api/executor/plans/pack_5/purchase",
+        "as": "executor"
+    },
+    "status": 200,
+    "body": {
+        "data": {
+            "id": 1,
+            "kind": "pack",
+            "status": "pending",
+            "title": "пакет на 5 заказов",
+            "price": 100,
+            "months": null,
+            "orders_total": 5,
+            "orders_left": 0,
+            "starts_at": null,
+            "ends_at": null,
+            "paid_at": null,
+            "granted": false,
+            "refunded_at": null,
+            "refund_amount": null,
+            "refund_amount_now": null,
+            "payment": {
+                "id": 1,
+                "status": "pending",
+                "amount": 100,
+                "refunded_amount": 0,
+                "purpose": "executor_access",
+                "description": "Доступ к заказам · пакет на 5 заказов",
+                "order_id": null,
+                "checkout": {
+                    "method": "sdk",
+                    "provider": "sdkstub",
+                    "client_key": "live_public",
+                    "token_submitted": false
+                },
+                "confirmation_url": null,
+                "payment_method_type": null,
+                "paid_at": null,
+                "created_at": "2026-11-11T09:00:00+00:00",
+                "receipt": null
+            }
+        }
+    }
+}

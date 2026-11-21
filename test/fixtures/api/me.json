@@ -35,6 +35,12 @@
                 "accepted_version": "2026-11-13",
                 "current_version": "2026-11-13",
                 "needs_acceptance": false
+            },
+            "executor_access": {
+                "trial_total": 5,
+                "trial_left": 5,
+                "subscription_until": null,
+                "pack_left": 0
             }
         }
     }

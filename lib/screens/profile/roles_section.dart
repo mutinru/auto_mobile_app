@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../data/auth_service.dart';
 import '../../models/current_user.dart';
+import '../../models/executor_access.dart';
 import '../../models/order_status.dart';
 import '../../state/order_store.dart';
 import '../../state/verification_status.dart';
 import '../../theme/app_colors.dart';
+import '../../util/ru_date.dart';
 import '../../util/ru_plural.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/executor_stats.dart';
+import '../executor_access_screen.dart';
 import '../executor_reviews_screen.dart';
 import '../my_orders_screen.dart';
 import '../verification_screen.dart';
@@ -68,6 +71,21 @@ class ProfileRolesSection extends StatelessWidget {
       ),
     );
   }
+
+  /// Сводка доступа одной строкой — что есть сейчас.
+  String _accessLine(ExecutorAccessSummary? a) {
+    if (a == null) return 'Подписка и пакеты для платных городов';
+    final parts = [
+      if (a.hasSubscription) 'подписка до ${dayMonth(a.subscriptionUntil!)}',
+      if (a.packLeft > 0) 'в пакетах ${a.packLeft}',
+      if (a.trialTotal > 0) 'бесплатных ${a.trialLeft} из ${a.trialTotal}',
+    ];
+    return parts.isEmpty
+        ? 'Подписка и пакеты для платных городов'
+        : _upper(parts.join(' · '));
+  }
+
+  static String _upper(String s) => s[0].toUpperCase() + s.substring(1);
 
   /// Там исполнитель мог закрыть заказ — счётчик завершённых перечитываем,
   /// иначе без активных профиль спрятал бы вход по старому нулю.
@@ -165,6 +183,13 @@ class ProfileRolesSection extends StatelessWidget {
             secondaryLabel: hasAssigned ? 'Взятые заказы' : null,
             onSecondary: hasAssigned ? () => _openAssigned(context) : null,
           ),
+        // тарифы и покупки доступа к заказам платных городов
+        ActionCard(
+          icon: Icons.confirmation_number_outlined,
+          title: 'Доступ к заказам',
+          subtitle: _accessLine(user?.executorAccess),
+          onTap: () => openExecutorAccess(context, store: store, auth: auth),
+        ),
       ],
     );
   }

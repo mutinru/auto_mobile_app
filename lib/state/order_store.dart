@@ -7,6 +7,7 @@ import '../data/address_repository.dart';
 import '../data/car_catalog_repository.dart';
 import '../data/city_repository.dart';
 import '../data/config_repository.dart';
+import '../data/executor_access_repository.dart';
 import '../data/order_repository.dart';
 import '../data/payment_repository.dart';
 import '../data/review_repository.dart';
@@ -34,6 +35,7 @@ class OrderStore extends ChangeNotifier {
     required this.payments,
     required this.config,
     required this.safety,
+    required this.executorAccess,
     required this.catalog,
     required this.cities,
     this.locator,
@@ -51,6 +53,9 @@ class OrderStore extends ChangeNotifier {
 
   /// Жалобы и блокировки пользователей.
   final SafetyRepository safety;
+
+  /// Доступ исполнителя к заказам платных городов: тарифы и покупки.
+  final ExecutorAccessRepository executorAccess;
 
   /// Справочник марок и моделей для форм заказа. Один на приложение
   /// (см. main.dart): кеш справочника живёт дольше отдельного стора.
@@ -149,6 +154,7 @@ class OrderStore extends ChangeNotifier {
   String? _availableMoreError;
   int _availableTotal = 0;
   int _availableAll = 0;
+  int _availableLocked = 0;
   List<Facet> _cityFacets = const [];
   List<Facet> _brandFacets = const [];
 
@@ -173,6 +179,10 @@ class OrderStore extends ChangeNotifier {
 
   /// Свободных без фильтров.
   int get availableAll => _availableAll;
+
+  /// Свободных, закрытых для зрителя без доступа (`meta.locked`) — плашка
+  /// «заказы по подписке · Тарифы» над лентой.
+  int get availableLocked => _availableLocked;
 
   /// Варианты шторки — по всем свободным, с первой страницы.
   List<Facet> get cityFacets => _cityFacets;
@@ -252,6 +262,8 @@ class OrderStore extends ChangeNotifier {
     _availableHasMore = page.hasMore;
     _availableTotal = page.total;
     _availableAll = page.all;
+    // сервер отдаёт его с первой страницей; следующие его не меняют
+    if (page.page == 1) _availableLocked = page.locked;
     _cityFacets = page.cityFacets ?? _cityFacets;
     _brandFacets = page.brandFacets ?? _brandFacets;
   }

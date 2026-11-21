@@ -22,6 +22,7 @@ class AvailablePage {
     required this.all,
     this.cityFacets,
     this.brandFacets,
+    this.locked = 0,
   });
 
   final List<Order> items;
@@ -37,4 +38,8 @@ class AvailablePage {
   /// Варианты шторки; сервер отдаёт их только с первой страницей.
   final List<Facet>? cityFacets;
   final List<Facet>? brandFacets;
+
+  /// Сколько свободных заказов закрыто для зрителя: платные, а доступа
+  /// нет (`meta.locked`, только с первой страницей) — плашка «Тарифы».
+  final int locked;
 }

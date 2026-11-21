@@ -16,6 +16,7 @@ class JobCard extends StatelessWidget {
     required this.order,
     required this.canRespond,
     required this.onRespond,
+    this.onLocked,
     this.here,
     this.menu,
   });
@@ -24,6 +25,10 @@ class JobCard extends StatelessWidget {
   final (double, double)? here;
   final bool canRespond;
   final VoidCallback onRespond;
+
+  /// Заказ платного города, а доступа нет ([Order.respondLocked]): кнопка
+  /// ведёт на тарифы. null — кнопка неактивна.
+  final VoidCallback? onLocked;
 
   /// «⋯» — пожаловаться на заказ, заблокировать заказчика ([UserMenuButton]).
   final Widget? menu;
@@ -84,6 +89,11 @@ class JobCard extends StatelessWidget {
           Row(
             children: [
               Pill('свободен', color: context.colors.modeWork),
+              // только исполнителю без доступа: остальным значок не нужен
+              if (order.respondLocked) ...[
+                const SizedBox(width: 6),
+                Pill('по подписке', color: context.colors.statusProgress),
+              ],
               const SizedBox(width: 8),
               // «Химки · 8 км» из макета; у подбора точки нет — только город.
               // Улицу сервер до выбора исполнителя не отдаёт.
@@ -140,7 +150,9 @@ class JobCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: canRespond && order.canViewerRespond
+              onPressed: order.respondLocked
+                  ? onLocked
+                  : canRespond && order.canViewerRespond
                   ? onRespond
                   : null,
               style: ElevatedButton.styleFrom(
@@ -155,7 +167,9 @@ class JobCard extends StatelessWidget {
                 elevation: 0,
               ),
               child: Text(
-                order.respondLabel,
+                order.respondLocked && order.canViewerRespond
+                    ? 'Откликнуться · тарифы'
+                    : order.respondLabel,
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,

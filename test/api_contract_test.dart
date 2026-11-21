@@ -12,6 +12,7 @@ import 'package:auto_podbor_mobile/data/api_review_repository.dart';
 import 'package:auto_podbor_mobile/data/api_safety_repository.dart';
 import 'package:auto_podbor_mobile/data/api_payment_repository.dart';
 import 'package:auto_podbor_mobile/data/api_config_repository.dart';
+import 'package:auto_podbor_mobile/data/api_executor_access_repository.dart';
 import 'package:auto_podbor_mobile/data/api_chat_repository.dart';
 import 'package:auto_podbor_mobile/data/api_client.dart';
 import 'package:auto_podbor_mobile/data/api_exception.dart';
@@ -23,6 +24,7 @@ import 'package:auto_podbor_mobile/data/auth_service.dart';
 import 'package:auto_podbor_mobile/data/inspection_cache.dart';
 import 'package:auto_podbor_mobile/data/legal_repository.dart';
 import 'package:auto_podbor_mobile/models/complaint.dart';
+import 'package:auto_podbor_mobile/models/executor_access.dart';
 import 'package:auto_podbor_mobile/models/legal_text.dart';
 import 'package:auto_podbor_mobile/models/notification_type.dart';
 import 'package:auto_podbor_mobile/models/order.dart';
@@ -79,6 +81,12 @@ void main() {
     'complaint_created',
     'user_blocks',
     'account_suspended',
+    'executor_plans',
+    'order_available_locked',
+    'orders_available_locked',
+    'executor_purchase',
+    'executor_entitlements',
+    'me_executor_access',
   };
   final printed = <String>[];
   late DebugPrintCallback savedPrint;
@@ -549,6 +557,74 @@ void main() {
         () => ApiReviewRepository(client()).fetchExecutorReviews(userId),
       );
       expect(page.items, hasLength(dataList('reviews').length));
+    });
+  });
+
+  group('доступ к заказам', () {
+    ApiExecutorAccessRepository access() =>
+        ApiExecutorAccessRepository(client());
+
+    test('executor_plans — тарифы', () async {
+      final plans = await serve(['executor_plans'], access().fetchPlans);
+      expect(plans, hasLength(dataList('executor_plans').length));
+      expect(
+        plans.map((p) => p.kind),
+        isNot(contains(ExecutorPlanKind.unknown)),
+      );
+      expect(plans.first.title, isNotEmpty);
+    });
+
+    test(
+      'order_available_locked, orders_available_locked — по подписке',
+      () async {
+        final id = (body('order_available_locked')['data'] as Map)['id'] as int;
+        final order = await serve(
+          ['order_available_locked'],
+          () => orders().fetchOrder(id),
+        );
+        expect(order.executorAccess, ExecutorAccessState.locked);
+        expect(order.respondLocked, isTrue);
+        expect(order.can(OrderAction.respond), isFalse);
+
+        final page = await serve(
+          ['orders_available_locked'],
+          orders().fetchAvailableOrders,
+        );
+        expect(page.locked, greaterThan(0));
+        expect(page.items.first.executorAccess, ExecutorAccessState.locked);
+      },
+    );
+
+    test('executor_purchase, executor_entitlements — покупки', () async {
+      final started = await serve(
+        ['executor_purchase'],
+        () => access().purchase('pack_5'),
+      );
+      expect(started.isPending, isTrue);
+      expect(started.payment?.checkout?.method, CheckoutMethod.sdk);
+      expect(started.payment?.purpose, 'executor_access');
+
+      final list = await serve(
+        ['executor_entitlements'],
+        access().fetchEntitlements,
+      );
+      expect(list, hasLength(dataList('executor_entitlements').length));
+      final active = list.firstWhere((e) => e.isActive);
+      expect(active.kind, ExecutorPlanKind.period);
+      expect(active.endsAt, isNotNull);
+      expect(active.refundAmountNow, isNotNull);
+      expect(
+        list.map((e) => e.status),
+        isNot(contains(EntitlementStatus.unknown)),
+      );
+    });
+
+    test('me_executor_access — сводка в профиле', () async {
+      final auth = signedIn();
+      await serve(['me_executor_access'], auth.refreshUser);
+      final access = auth.user!.executorAccess!;
+      expect(access.hasSubscription, isTrue);
+      expect(access.trialTotal, 0);
     });
   });
 

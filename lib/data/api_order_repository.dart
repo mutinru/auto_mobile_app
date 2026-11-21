@@ -57,6 +57,7 @@ class ApiOrderRepository implements OrderRepository {
       all: (meta['all'] as num?)?.toInt() ?? items.length,
       cityFacets: parse(facets?['cities']),
       brandFacets: parse(facets?['brands']),
+      locked: (meta['locked'] as num?)?.toInt() ?? 0,
     );
   }
 

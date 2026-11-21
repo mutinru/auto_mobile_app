@@ -2,10 +2,12 @@ import 'package:auto_podbor_mobile/data/address_repository.dart';
 import 'package:auto_podbor_mobile/data/car_catalog_repository.dart';
 import 'package:auto_podbor_mobile/data/city_repository.dart';
 import 'package:auto_podbor_mobile/data/config_repository.dart';
+import 'package:auto_podbor_mobile/data/executor_access_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_backend.dart';
 import 'package:auto_podbor_mobile/data/mock_car_catalog_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_city_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_config_repository.dart';
+import 'package:auto_podbor_mobile/data/mock_executor_access_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_order_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_payment_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_review_repository.dart';
@@ -35,6 +37,7 @@ OrderStore mockStore({
   PaymentRepository? payments,
   ConfigRepository? config,
   SafetyRepository? safety,
+  ExecutorAccessRepository? executorAccess,
 }) {
   final repo = orders ?? MockOrderRepository(backend: backend);
   final world =
@@ -46,6 +49,7 @@ OrderStore mockStore({
     payments: payments ?? MockPaymentRepository(world),
     config: config ?? MockConfigRepository(world),
     safety: safety ?? MockSafetyRepository(world),
+    executorAccess: executorAccess ?? MockExecutorAccessRepository(world),
     catalog: catalog ?? MockCarCatalogRepository(),
     cities: cities ?? MockCityRepository(),
     locator: locator,

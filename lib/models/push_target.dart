@@ -22,8 +22,14 @@ sealed class PushTarget {
       return const NearbyOrdersTarget();
     }
 
-    final orderId = int.tryParse('${data['order_id']}');
     final notificationType = notificationTypeFromApi(type);
+    // доступ к заказам: заказа нет — экран тарифов и покупок
+    if (notificationType.opensExecutorAccess) {
+      return ExecutorAccessTarget(
+        notificationId: data['notification_id'] as String?,
+      );
+    }
+    final orderId = int.tryParse('${data['order_id']}');
     if (orderId == null || notificationType == NotificationType.unknown) {
       return null;
     }
@@ -70,4 +76,12 @@ class SupportChatTarget extends PushTarget {
 /// Пуш подписки на новые заказы — открыть «Заказы рядом».
 class NearbyOrdersTarget extends PushTarget {
   const NearbyOrdersTarget();
+}
+
+/// Пуш о доступе к заказам (платный город, конец подписки, пакет) — открыть
+/// «Доступ к заказам».
+class ExecutorAccessTarget extends PushTarget {
+  const ExecutorAccessTarget({this.notificationId});
+
+  final String? notificationId;
 }

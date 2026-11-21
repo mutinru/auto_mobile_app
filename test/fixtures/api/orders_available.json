@@ -48,7 +48,10 @@
                 "payment_sent_at": null,
                 "payment_confirmed_at": null,
                 "viewer_role": null,
-                "actions": [],
+                "executor_access": "free",
+                "actions": {
+                    "respond": true
+                },
                 "completed_at": null,
                 "cancelled_at": null,
                 "closed_at": null,
@@ -116,7 +119,10 @@
                 "payment_sent_at": null,
                 "payment_confirmed_at": null,
                 "viewer_role": null,
-                "actions": [],
+                "executor_access": "free",
+                "actions": {
+                    "respond": false
+                },
                 "completed_at": null,
                 "cancelled_at": null,
                 "closed_at": null,
@@ -181,7 +187,8 @@
                         "count": 1
                     }
                 ]
-            }
+            },
+            "locked": 0
         }
     }
 }

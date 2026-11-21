@@ -146,6 +146,7 @@
                 "start_inspection": false,
                 "finish_inspection": false,
                 "confirm_payment": false,
+                "respond": false,
                 "review": true
             },
             "completed_at": "2026-11-11T09:00:02.000000Z",

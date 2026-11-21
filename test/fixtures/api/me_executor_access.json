@@ -1,0 +1,43 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/me",
+        "as": "executor"
+    },
+    "status": 200,
+    "body": {
+        "data": {
+            "id": 3,
+            "name": "Игорь В.",
+            "email": "other@contract.test",
+            "phone": "+79000000003",
+            "avatar_url": null,
+            "registered_at": "2026-11-11T09:00:00.000000Z",
+            "rating": null,
+            "reviews_count": 0,
+            "completed_orders_count": 0,
+            "missed_orders_count": 0,
+            "assigned_finished_count": 0,
+            "payout": null,
+            "push_muted": [],
+            "order_alerts": {
+                "cities": [],
+                "kinds": [
+                    "selection",
+                    "inspection"
+                ]
+            },
+            "legal": {
+                "accepted_version": "2026-11-13",
+                "current_version": "2026-11-13",
+                "needs_acceptance": false
+            },
+            "executor_access": {
+                "trial_total": 0,
+                "trial_left": 0,
+                "subscription_until": "2026-12-11T09:01:00+00:00",
+                "pack_left": 0
+            }
+        }
+    }
+}

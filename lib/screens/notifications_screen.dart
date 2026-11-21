@@ -17,6 +17,7 @@ import '../widgets/api_error.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/load_more.dart';
 import 'order_routes.dart';
+import 'executor_access_screen.dart';
 import 'payments_screen.dart';
 
 /// Открыть ленту колокольчиком из шапки раздела. Репозиторий берём из
@@ -98,6 +99,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           builder: (_) => PaymentsScreen(repository: widget.store.payments),
         ),
       );
+      return;
+    }
+    if (notification.type.opensExecutorAccess) {
+      await openExecutorAccess(context, store: widget.store, auth: widget.auth);
       return;
     }
     if (!notification.opensOrder) return;
@@ -369,6 +374,9 @@ class _NotificationCard extends StatelessWidget {
     NotificationType.reportInReview => Icons.manage_search,
     NotificationType.reportApproved => Icons.verified_outlined,
     NotificationType.reportReturned => Icons.assignment_return_outlined,
+    NotificationType.cityPaidSoon => Icons.location_city_outlined,
+    NotificationType.subscriptionEnding => Icons.event_available_outlined,
+    NotificationType.packLastOrder => Icons.confirmation_number_outlined,
     NotificationType.unknown => Icons.notifications_none,
   };
 
@@ -393,7 +401,10 @@ class _NotificationCard extends StatelessWidget {
     NotificationType.purchaseChanged ||
     NotificationType.selectionCloseSoon ||
     NotificationType.reportInReview ||
-    NotificationType.reportReturned => c.statusProgress,
+    NotificationType.reportReturned ||
+    NotificationType.cityPaidSoon ||
+    NotificationType.subscriptionEnding ||
+    NotificationType.packLastOrder => c.statusProgress,
     NotificationType.orderCancelled ||
     NotificationType.orderAutoCancelled ||
     NotificationType.deadlineMissed ||

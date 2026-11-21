@@ -27,7 +27,7 @@ void main() {
   /// Блок «Выполнять заказы» ниже сгиба: в стандартные 800×600 ленивый
   /// ListView его не строит.
   void tallScreen(WidgetTester tester) {
-    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
   }

@@ -129,6 +129,7 @@
                 "start_inspection": false,
                 "finish_inspection": true,
                 "confirm_payment": false,
+                "respond": false,
                 "review": false
             },
             "completed_at": null,

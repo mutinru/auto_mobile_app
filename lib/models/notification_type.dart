@@ -53,6 +53,11 @@ enum NotificationType {
   receiptCancelled,
   // автору жалобы: жалоба рассмотрена (заказа у неё нет)
   complaintResolved,
+  // исполнителю, доступ к заказам: город станет платным, подписка кончается,
+  // в пакете остался 1 заказ (заказа у них нет — тап открывает «Доступ к заказам»)
+  cityPaidSoon,
+  subscriptionEnding,
+  packLastOrder,
   unknown,
 }
 
@@ -91,6 +96,9 @@ const _apiValues = {
   'report_in_review': NotificationType.reportInReview,
   'report_approved': NotificationType.reportApproved,
   'report_returned': NotificationType.reportReturned,
+  'city_paid_soon': NotificationType.cityPaidSoon,
+  'subscription_ending': NotificationType.subscriptionEnding,
+  'pack_last_order': NotificationType.packLastOrder,
 };
 
 NotificationType notificationTypeFromApi(String? value) =>
@@ -114,7 +122,10 @@ extension NotificationTypeX on NotificationType {
     NotificationType.purchaseReportDeclined ||
     NotificationType.purchaseChanged ||
     NotificationType.reportApproved ||
-    NotificationType.reportReturned => false,
+    NotificationType.reportReturned ||
+    NotificationType.cityPaidSoon ||
+    NotificationType.subscriptionEnding ||
+    NotificationType.packLastOrder => false,
     _ => true,
   };
 
@@ -122,6 +133,12 @@ extension NotificationTypeX on NotificationType {
   bool get opensPayments =>
       this == NotificationType.receiptIssued ||
       this == NotificationType.receiptCancelled;
+
+  /// Доступ к заказам — тап открывает «Доступ к заказам».
+  bool get opensExecutorAccess =>
+      this == NotificationType.cityPaidSoon ||
+      this == NotificationType.subscriptionEnding ||
+      this == NotificationType.packLastOrder;
 
   /// Открывается ли заказ по тапу. Отклонённый и сорвавший срок исполнитель
   /// заказ уже не видит (сервер ответит 403) — такое уведомление только

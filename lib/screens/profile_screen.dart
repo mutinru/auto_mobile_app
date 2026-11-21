@@ -76,7 +76,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   /// Удаление аккаунта — с подтверждением ([confirmDeleteAccount]).
   Future<void> _confirmDeleteAccount() async {
-    final ok = await confirmDeleteAccount(context);
+    final ok = await confirmDeleteAccount(
+      context,
+      paidAccess: widget.auth.user?.executorAccess?.hasPaidAccess ?? false,
+    );
     if (!ok || !mounted) return;
 
     setState(() => _deleting = true);

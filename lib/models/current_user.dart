@@ -1,3 +1,4 @@
+import 'executor_access.dart';
 import 'inspection_panel.dart' show mediaUrl;
 import 'legal_acceptance.dart';
 import 'notification_category.dart';
@@ -23,6 +24,7 @@ class CurrentUser {
     this.pushMuted = const {},
     this.orderAlerts = const OrderAlerts(),
     this.legal,
+    this.executorAccess,
   });
 
   final int id;
@@ -63,6 +65,10 @@ class CurrentUser {
 
   /// Принята ли текущая редакция документов; null — сервер не прислал.
   final LegalAcceptance? legal;
+
+  /// Доступ к заказам платных городов: бесплатные назначения, подписка,
+  /// остаток пакетов (`executor_access`); null — сервер не прислал.
+  final ExecutorAccessSummary? executorAccess;
 
   /// Тот же пользователь в форме, которую понимают ExecutorStats и экран
   /// отзывов.
@@ -122,6 +128,11 @@ class CurrentUser {
     ),
     legal: json['legal'] != null
         ? LegalAcceptance.fromJson(json['legal'] as Map<String, dynamic>)
+        : null,
+    executorAccess: json['executor_access'] is Map<String, dynamic>
+        ? ExecutorAccessSummary.fromJson(
+            json['executor_access'] as Map<String, dynamic>,
+          )
         : null,
   );
 }

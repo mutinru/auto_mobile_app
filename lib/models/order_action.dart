@@ -19,7 +19,11 @@ enum OrderAction {
   release('release'),
   startInspection('start_inspection'),
   finishInspection('finish_inspection'),
-  confirmPayment('confirm_payment');
+  confirmPayment('confirm_payment'),
+
+  /// Исполнитель, который смотрит открытый заказ, может откликнуться
+  /// (доступ к платному заказу, верификация, прежний отклик — правило сервера).
+  respond('respond');
 
   const OrderAction(this.apiValue);
 

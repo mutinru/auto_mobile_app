@@ -97,6 +97,10 @@ $ADB -s emulator-5554 exec-out screencap -p > shot.png
    `Order.reportModerated`: правило «кого проверяем» не считай на клиенте. Незнакомое
    значение статуса — `unknown` («обновите приложение»), а не ближайший
    знакомый статус.
+   Доступ к заказам платных городов: `ExecutorAccessState`, `ExecutorPlanKind`
+   (`lib/models/executor_access.dart`) ↔ `App\Enums\ExecutorAccessState`,
+   `ExecutorPlanKind`, `OrderAction.respond` ↔ ключ `respond`
+   `OrderActions`, типы `cityPaidSoon`/`subscriptionEnding`/`packLastOrder`.
 
 ## Ловушки
 
@@ -420,6 +424,14 @@ README перечисляет ограничения приложения; зд�
   `AuthService`. Имя устройства при входе — `deviceName()`
   (`device_info_plus`, в тестах плагина нет — null); в тестах подменяй
   `AuthService.deviceNameSource`.
+- **Доступ к заказам — только с сервера** (`App\Executors\ExecutorAccess`).
+  Платен ли заказ и чем исполнитель откликнется — `Order.executorAccess`
+  (`respondLocked` — значок «По подписке», кнопка ведёт на тарифы), остаток —
+  `CurrentUser.executorAccess` (`/me`), плашка ленты — `availableLocked`
+  (`meta.locked`). Не вычисляй платность по городу и не считай остаток пакета
+  на клиенте. Тарифы, покупки и возврат — `ExecutorAccessRepository`
+  (`store.executorAccess`), экран — `openExecutorAccess`; цены и сумму
+  возврата (`refundAmountNow`) не хардкодь и не досчитывай.
 - **Можно ли откликнуться — `Order.canViewerRespond`**, подпись кнопки —
   `Order.respondLabel`, «Ваш отклик» — `hasViewerResponse` (отклик в игре).
   Только в ленте исполнителя: сервер отдаёт ему лишь его отклик. Второй отклик

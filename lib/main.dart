@@ -7,6 +7,7 @@ import 'data/api_chat_repository.dart';
 import 'data/address_repository.dart';
 import 'data/api_client.dart';
 import 'data/api_device_repository.dart';
+import 'data/api_executor_access_repository.dart';
 import 'data/api_notification_repository.dart';
 import 'data/api_config_repository.dart';
 import 'data/api_order_repository.dart';
@@ -38,6 +39,7 @@ import 'screens/my_orders_screen.dart';
 import 'screens/nearby_orders_screen.dart';
 import 'screens/new_inspection_screen.dart';
 import 'screens/new_order_screen.dart';
+import 'screens/executor_access_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/auto_refresh.dart';
 import 'screens/order_routes.dart';
@@ -257,6 +259,7 @@ class _RootGateState extends State<_RootGate> {
       payments: ApiPaymentRepository(ApiClient(_auth)),
       config: ApiConfigRepository(ApiClient(_auth)),
       safety: ApiSafetyRepository(ApiClient(_auth)),
+      executorAccess: ApiExecutorAccessRepository(ApiClient(_auth)),
       catalog: _carCatalog,
       cities: _cities,
       locator: _cityLocator,
@@ -390,6 +393,18 @@ class _RootGateState extends State<_RootGate> {
         if (scope != null) await pushSupportChat(Navigator.of(context), scope);
       case NearbyOrdersTarget():
         _openNearbyOrders();
+      case ExecutorAccessTarget():
+        final feed = NotificationScope.maybeOf(context);
+        final id = target.notificationId;
+        if (feed != null && id != null) {
+          unawaited(
+            feed
+                .repository()
+                .markRead(id)
+                .then((_) => feed.unread?.refresh(), onError: (_) {}),
+          );
+        }
+        await openExecutorAccess(context, store: _orders.store, auth: _auth);
       case OrderTarget():
         final feed = NotificationScope.maybeOf(context);
         final id = target.notificationId;

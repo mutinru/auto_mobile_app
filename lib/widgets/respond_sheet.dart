@@ -23,6 +23,7 @@ Future<bool?> showRespondSheet(
   required Future<void> Function(int price, String? message, Payout? payout)
   onSubmit,
   bool requiresPayout = false,
+  String? accessNote,
 }) {
   return showAppSheet<bool>(
     context,
@@ -30,6 +31,7 @@ Future<bool?> showRespondSheet(
       order: order,
       onSubmit: onSubmit,
       requiresPayout: requiresPayout,
+      accessNote: accessNote,
     ),
   );
 }
@@ -41,12 +43,17 @@ class RespondSheet extends StatefulWidget {
     required this.order,
     required this.onSubmit,
     this.requiresPayout = false,
+    this.accessNote,
   });
 
   final Order order;
   final Future<void> Function(int price, String? message, Payout? payout)
   onSubmit;
   final bool requiresPayout;
+
+  /// Платный заказ: что спишется, если заказчик выберет (бесплатное
+  /// назначение или заказ из пакета). Отклик сам ничего не списывает.
+  final String? accessNote;
 
   @override
   State<RespondSheet> createState() => RespondSheetState();
@@ -129,6 +136,10 @@ class RespondSheetState extends State<RespondSheet> {
             'Если заказчик выберет вас, вы увидите телефоны друг друга — '
             'сможете созвониться напрямую.',
           ),
+        ],
+        if (widget.accessNote != null) ...[
+          const SizedBox(height: 4),
+          PhoneExchangeNote(widget.accessNote!),
         ],
         if (widget.requiresPayout) ...[
           const SizedBox(height: 8),

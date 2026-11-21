@@ -161,12 +161,16 @@ class _PaymentTile extends StatelessWidget {
         'vin_report' => 'Готовые отчёты по VIN',
         'selection_placement' => 'Размещение подбора',
         'inspection_placement' => 'Размещение осмотра',
+        'executor_access' => 'Доступ к заказам',
         _ => 'Оплата',
       };
 
   /// Что с деньгами: удержаны, списаны или вернулись.
   String get _state => switch (payment.status) {
     _ when payment.isRefunded => 'вернули',
+    // возврат остатка подписки или пакета
+    PaymentStatus.paid when payment.refundedAmount > 0 =>
+      'вернули ${money(payment.refundedAmount)} ₽',
     PaymentStatus.authorized => 'удержано до выбора исполнителя или отчёта',
     PaymentStatus.paid => 'оплачено',
     _ => '',
