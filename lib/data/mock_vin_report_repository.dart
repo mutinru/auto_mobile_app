@@ -28,6 +28,9 @@ class MockVinReportRepository implements VinReportRepository {
       items: has ? MockFixtures.reportItems : const [],
       price: 299,
       purchaseId: has ? backend.vinPurchases.firstOrNull?.id : null,
+      ownOrder: vin == MockFixtures.ownReportVin
+          ? const VinOwnOrder(id: 2041, isInspection: false, asExecutor: false)
+          : null,
     );
   }
 

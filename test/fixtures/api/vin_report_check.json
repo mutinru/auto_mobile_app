@@ -18,7 +18,8 @@
                 }
             ],
             "price": 299,
-            "purchase_id": null
+            "purchase_id": null,
+            "own_order": null
         }
     }
 }

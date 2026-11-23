@@ -34,6 +34,9 @@ abstract final class MockFixtures {
     VinReportItem(date: DateTime(2026, 9, 2), city: 'Химки', mileageKm: 98000),
   ];
 
+  /// VIN машины из своего подбора 2041: продажи нет, есть свой заказ.
+  static const ownReportVin = 'XTA21703080000001';
+
   static const me = UserSummary(id: 1, name: 'Андрей С.');
 
   // сводка исполнителей — чтобы в откликах были и рейтинг, и «новый»

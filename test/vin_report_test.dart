@@ -13,6 +13,7 @@ import 'package:auto_podbor_mobile/payments/payment_flow.dart';
 import 'package:auto_podbor_mobile/payments/payment_sdk.dart';
 import 'package:auto_podbor_mobile/screens/inspection_report_screen.dart';
 import 'package:auto_podbor_mobile/screens/new_inspection_screen.dart';
+import 'package:auto_podbor_mobile/screens/order_detail_screen.dart';
 import 'package:auto_podbor_mobile/screens/vin_report_screen.dart';
 import 'package:auto_podbor_mobile/state/inspection_store.dart';
 import 'package:auto_podbor_mobile/theme/app_theme.dart';
@@ -123,6 +124,21 @@ void main() {
     );
     expect(find.text('Купить за 299 ₽'), findsOneWidget);
     expect(find.text('С оговорками'), findsNothing);
+  });
+
+  testWidgets('свой заказ по VIN — «У вас уже есть отчёт» и переход', (
+    tester,
+  ) async {
+    await open(tester, _reports());
+    await typeVin(tester, MockFixtures.ownReportVin);
+
+    expect(find.text('У вас уже есть отчёт по этой машине'), findsOneWidget);
+    expect(find.text('Машина из вашего подбора · заказ #2041'), findsOneWidget);
+    expect(find.textContaining('уже осматривали'), findsNothing);
+
+    await tester.tap(find.text('Открыть заказ'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OrderDetailScreen), findsOneWidget);
   });
 
   testWidgets('номер кузова не проверяется — поле только для VIN', (

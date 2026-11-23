@@ -95,6 +95,73 @@ class VinReportOffer extends StatelessWidget {
   }
 }
 
+/// Плашка под полем VIN: по этой машине у зрителя уже есть свой заказ с
+/// отчётом (`own_order` с сервера). Свои отчёты не продаются — без неё
+/// пустой ответ выглядел бы как «машину не смотрели».
+class VinOwnReportNote extends StatelessWidget {
+  const VinOwnReportNote({
+    super.key,
+    required this.order,
+    required this.onOpen,
+  });
+
+  final VinOwnOrder order;
+  final VoidCallback onOpen;
+
+  String get _subtitle => order.asExecutor
+      ? 'Вы осматривали эту машину'
+      : order.isInspection
+      ? 'Вы заказывали осмотр этой машины'
+      : 'Машина из вашего подбора';
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+      decoration: BoxDecoration(
+        color: context.colors.statusInfo.withValues(alpha: 0.08),
+        border: Border.all(
+          color: context.colors.statusInfo.withValues(alpha: 0.35),
+        ),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.description_outlined,
+                size: 17,
+                color: context.colors.infoText,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'У вас уже есть отчёт по этой машине',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.colors.text1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$_subtitle · заказ #${order.id}',
+            style: TextStyle(fontSize: 12, color: context.colors.text2),
+          ),
+          const SizedBox(height: 10),
+          CtaFlat(label: 'Открыть заказ', onPressed: onOpen),
+        ],
+      ),
+    );
+  }
+}
+
 /// Подтверждение покупки. true — нажали «Оплатить».
 Future<bool> confirmVinReportPurchase(
   BuildContext context,

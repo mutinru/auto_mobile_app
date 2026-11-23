@@ -43,20 +43,52 @@ class VinReportItem {
   );
 }
 
+/// Свой заказ зрителя с отчётом по проверенному VIN (`own_order`): свои
+/// отчёты не продаются, и вместо пустоты форма ведёт на заказ. Какой заказ
+/// «свой», решает сервер (`VinReports::ownOrder`).
+class VinOwnOrder {
+  const VinOwnOrder({
+    required this.id,
+    required this.isInspection,
+    required this.asExecutor,
+  });
+
+  final int id;
+
+  /// Разовый осмотр; иначе — подбор.
+  final bool isInspection;
+
+  /// Зритель — исполнитель этого заказа, а не заказчик.
+  final bool asExecutor;
+
+  static VinOwnOrder? fromJson(Map<String, dynamic>? json) {
+    final id = json?['id'];
+    if (json == null || id is! int) return null;
+    return VinOwnOrder(
+      id: id,
+      isInspection: json['kind'] == 'inspection',
+      asExecutor: json['viewer_role'] == 'executor',
+    );
+  }
+}
+
 /// Ответ проверки VIN (`GET /vin-reports/check`): есть ли готовые
-/// отчёты, тизер и цена. [purchaseId] — пакет уже куплен этим заказчиком.
+/// отчёты, тизер и цена. [purchaseId] — пакет уже куплен этим заказчиком,
+/// [ownOrder] — свой заказ с отчётом по этой машине.
 class VinReportCheck {
   const VinReportCheck({
     required this.vin,
     required this.items,
     required this.price,
     this.purchaseId,
+    this.ownOrder,
   });
 
   final String vin;
   final List<VinReportItem> items;
   final int price;
   final int? purchaseId;
+  final VinOwnOrder? ownOrder;
 
   bool get available => items.isNotEmpty;
 
@@ -68,6 +100,7 @@ class VinReportCheck {
     ],
     price: json['price'] as int,
     purchaseId: json['purchase_id'] as int?,
+    ownOrder: VinOwnOrder.fromJson(json['own_order'] as Map<String, dynamic>?),
   );
 }
 

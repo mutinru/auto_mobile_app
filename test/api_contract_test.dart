@@ -73,6 +73,7 @@ void main() {
     'config',
     'legal_document',
     'vin_report_check',
+    'vin_report_check_own',
     'vin_report_purchase',
     'payment',
     'payments',
@@ -511,13 +512,22 @@ void main() {
       expect(config.inspectionPlacementFee, isNotNull);
     });
 
-    test('vin_report_check, vin_report_purchase, payment', () async {
+    test('vin_report_check (+own), vin_report_purchase, payment', () async {
       const vin = 'XW8ZZZ61ZKG100111';
       final reports = ApiVinReportRepository(client());
       final check = await serve([
         'vin_report_check',
       ], () => reports.checkVinReports(vin));
       expect(check.items, isNotEmpty);
+      expect(check.ownOrder, isNull);
+
+      final own = await serve([
+        'vin_report_check_own',
+      ], () => reports.checkVinReports(vin));
+      expect(own.available, isFalse);
+      expect(own.ownOrder?.id, isNotNull);
+      expect(own.ownOrder?.isInspection, isTrue);
+      expect(own.ownOrder?.asExecutor, isFalse);
 
       final purchase = await serve([
         'vin_report_purchase',

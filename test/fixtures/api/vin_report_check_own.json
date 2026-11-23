@@ -1,0 +1,23 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/vin-reports/check?vin=XW8ZZZ61ZKG100111",
+        "as": "customer"
+    },
+    "status": 200,
+    "body": {
+        "data": {
+            "vin": "XW8ZZZ61ZKG100111",
+            "available": false,
+            "count": 0,
+            "items": [],
+            "price": 299,
+            "purchase_id": null,
+            "own_order": {
+                "id": 1,
+                "kind": "inspection",
+                "viewer_role": "customer"
+            }
+        }
+    }
+}

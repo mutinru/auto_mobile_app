@@ -27,6 +27,7 @@ import '../widgets/phone_input.dart';
 import '../widgets/price_box.dart';
 import '../widgets/vin_capture.dart';
 import '../widgets/vin_report_offer.dart';
+import 'order_routes.dart';
 import 'vin_report_screen.dart';
 
 /// Кадр 03 макета order-types.html — «новый осмотр». Вместо бюджета и
@@ -208,7 +209,10 @@ class _NewInspectionScreenState extends State<NewInspectionScreen> {
     try {
       final check = await widget.store.vinReports.checkVinReports(vin);
       if (!mounted || generation != _vinGeneration) return;
-      setState(() => _vinCheck = check.available ? check : null);
+      // свой заказ по машине — тоже ответ: иначе пустота выглядит как
+      // «машину не смотрели»
+      final useful = check.available || check.ownOrder != null;
+      setState(() => _vinCheck = useful ? check : null);
     } on ApiException catch (e) {
       if (!mounted || generation != _vinGeneration) return;
       // лимит проверок — строкой; прочие сбои молча: форма работает и так
@@ -266,6 +270,7 @@ class _NewInspectionScreenState extends State<NewInspectionScreen> {
             items: check.items,
             price: check.price,
             purchaseId: purchase.id,
+            ownOrder: check.ownOrder,
           ),
         );
         await _openReport(purchase.id);
@@ -283,6 +288,15 @@ class _NewInspectionScreenState extends State<NewInspectionScreen> {
       if (mounted) setState(() => _buying = false);
     }
   }
+
+  Future<void> _openOwnOrder(VinOwnOrder order) => openOrderScreen(
+    context,
+    store: widget.store,
+    auth: widget.auth,
+    orderId: order.id,
+    isInspection: order.isInspection,
+    asExecutor: order.asExecutor,
+  );
 
   Future<void> _openReport(int purchaseId) => Navigator.of(context).push(
     MaterialPageRoute(
@@ -529,7 +543,12 @@ class _NewInspectionScreenState extends State<NewInspectionScreen> {
                       ),
                     ],
                   ),
-                  if (_vinCheck case final check?)
+                  if (_vinCheck?.ownOrder case final own?)
+                    VinOwnReportNote(
+                      order: own,
+                      onOpen: () => _openOwnOrder(own),
+                    ),
+                  if (_vinCheck case final check? when check.available)
                     VinReportOffer(
                       check: check,
                       buying: _buying,
