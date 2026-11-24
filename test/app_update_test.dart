@@ -9,6 +9,7 @@ import 'package:auto_podbor_mobile/data/api_client.dart';
 import 'package:auto_podbor_mobile/data/app_build.dart';
 import 'package:auto_podbor_mobile/data/auth_service.dart';
 import 'package:auto_podbor_mobile/data/http_transport.dart';
+import 'package:auto_podbor_mobile/data/play_update.dart';
 import 'package:auto_podbor_mobile/models/client_config.dart';
 import 'package:auto_podbor_mobile/screens/update_required_screen.dart';
 import 'package:auto_podbor_mobile/state/app_update.dart';
@@ -104,31 +105,11 @@ void main() {
     });
   });
 
-  group('магазин для обновления', () {
-    test('по установщику', () {
-      expect(AppStore.forInstaller('com.android.vending', android: true), [
-        AppStore.googlePlay,
-      ]);
-      expect(AppStore.forInstaller('ru.vk.store', android: true), [
-        AppStore.ruStore,
-      ]);
-      expect(AppStore.forInstaller(null, android: true), [
-        AppStore.googlePlay,
-        AppStore.ruStore,
-      ]);
-      expect(AppStore.forInstaller('com.android.vending', android: false), []);
-    });
-
-    test('ссылки на страницу приложения', () {
-      expect(
-        AppStore.googlePlay.pageFor('com.bitnebit.app').toString(),
-        'https://play.google.com/store/apps/details?id=com.bitnebit.app',
-      );
-      expect(
-        AppStore.ruStore.pageFor('com.bitnebit.app').toString(),
-        'https://www.rustore.ru/catalog/app/com.bitnebit.app',
-      );
-    });
+  test('ссылка на страницу приложения в Google Play', () {
+    expect(
+      playPage('com.bitnebit.app').toString(),
+      'https://play.google.com/store/apps/details?id=com.bitnebit.app',
+    );
   });
 
   Widget app({required Widget home}) => MaterialApp(
@@ -149,34 +130,157 @@ void main() {
     expect(find.text('Написать в поддержку'), findsOneWidget);
   });
 
-  testWidgets('поставили из RuStore — одна кнопка «Обновить»', (tester) async {
-    await tester.pumpWidget(
-      app(
-        home: const UpdateRequiredScreen(
-          android: true,
-          appBuild: AppBuildInfo(
-            number: 87,
-            packageName: 'com.bitnebit.app',
-            installerStore: 'ru.vk.store',
+  group('обновление из Google Play', () {
+    const fromPlay = AppBuildInfo(
+      number: 87,
+      packageName: 'com.bitnebit.app',
+      installerStore: 'com.android.vending',
+    );
+
+    Widget screen(FakePlayUpdate play, {AppBuildInfo info = fromPlay}) => app(
+      home: UpdateRequiredScreen(
+        android: true,
+        appBuild: info,
+        playUpdate: play,
+      ),
+    );
+
+    testWidgets('обновление есть — окно Play открывается само, один раз', (
+      tester,
+    ) async {
+      final play = FakePlayUpdate(PlayUpdateState.available);
+      await tester.pumpWidget(screen(play));
+      await tester.pump();
+      await tester.pump();
+
+      expect(play.checks, 1);
+      expect(play.starts, 1);
+      expect(find.text('Обновить'), findsOneWidget);
+      expect(find.text('Обновить в Google Play'), findsNothing);
+    });
+
+    testWidgets('закрыли окно Play — «Обновить» открывает его снова', (
+      tester,
+    ) async {
+      final play = FakePlayUpdate(
+        PlayUpdateState.available,
+        outcome: PlayUpdateOutcome.denied,
+      );
+      await tester.pumpWidget(screen(play));
+      await tester.pump();
+      await tester.pump();
+      expect(play.starts, 1);
+      expect(find.text('Обновите приложение'), findsOneWidget);
+
+      await tester.tap(find.text('Обновить'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(play.checks, 2);
+      expect(play.starts, 2);
+    });
+
+    testWidgets('Play обновления не видит — окно не открывается', (
+      tester,
+    ) async {
+      final play = FakePlayUpdate(PlayUpdateState.none);
+      await tester.pumpWidget(screen(play));
+      await tester.pump();
+      await tester.pump();
+
+      expect(play.checks, 1);
+      expect(play.starts, 0);
+      expect(find.text('Обновить'), findsOneWidget);
+    });
+
+    testWidgets('вернулись посреди обновления — Play продолжает его', (
+      tester,
+    ) async {
+      final play = FakePlayUpdate(PlayUpdateState.none);
+      await tester.pumpWidget(screen(play));
+      await tester.pump();
+      await tester.pump();
+      expect(play.starts, 0);
+
+      play.state = PlayUpdateState.inProgress;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+
+      expect(play.starts, 1);
+    });
+
+    testWidgets('возврат без идущего обновления окно не открывает', (
+      tester,
+    ) async {
+      final play = FakePlayUpdate(
+        PlayUpdateState.available,
+        outcome: PlayUpdateOutcome.denied,
+      );
+      await tester.pumpWidget(screen(play));
+      await tester.pump();
+      await tester.pump();
+      expect(play.starts, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+
+      expect(play.starts, 1);
+    });
+
+    testWidgets('APK вручную — Play не трогаем, ссылка на страницу', (
+      tester,
+    ) async {
+      final play = FakePlayUpdate(PlayUpdateState.available);
+      await tester.pumpWidget(screen(play, info: build87));
+      await tester.pump();
+
+      expect(play.checks, 0);
+      expect(find.text('Обновить в Google Play'), findsOneWidget);
+    });
+
+    testWidgets('iOS — без кнопки обновления', (tester) async {
+      final play = FakePlayUpdate(PlayUpdateState.available);
+      await tester.pumpWidget(
+        app(
+          home: UpdateRequiredScreen(
+            android: false,
+            appBuild: fromPlay,
+            playUpdate: play,
           ),
         ),
-      ),
-    );
+      );
+      await tester.pump();
 
-    expect(find.text('Обновить'), findsOneWidget);
-    expect(find.textContaining('Google Play'), findsNothing);
+      expect(play.checks, 0);
+      expect(find.textContaining('Обновить'), findsNothing);
+      expect(find.text('Написать в поддержку'), findsOneWidget);
+    });
   });
+}
 
-  testWidgets('APK вручную — обе кнопки', (tester) async {
-    await tester.pumpWidget(
-      app(
-        home: const UpdateRequiredScreen(android: true, appBuild: build87),
-      ),
-    );
+class FakePlayUpdate extends PlayUpdate {
+  FakePlayUpdate(this.state, {this.outcome = PlayUpdateOutcome.done});
 
-    expect(find.text('Обновить в Google Play'), findsOneWidget);
-    expect(find.text('Обновить в RuStore'), findsOneWidget);
-  });
+  PlayUpdateState state;
+  final PlayUpdateOutcome outcome;
+  int checks = 0;
+  int starts = 0;
+
+  @override
+  Future<PlayUpdateState> check() async {
+    checks++;
+    return state;
+  }
+
+  @override
+  Future<PlayUpdateOutcome> startImmediate() async {
+    starts++;
+    return outcome;
+  }
 }
 
 class SocketLikeException implements Exception {

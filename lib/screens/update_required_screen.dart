@@ -6,46 +6,34 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/support_config.dart';
 import '../data/app_build.dart';
+import '../data/play_update.dart';
 import '../state/app_update.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_ui.dart';
 
-/// Магазин, где лежит приложение.
-enum AppStore {
-  googlePlay('Google Play'),
-  ruStore('RuStore');
+/// Пакет магазина-установщика Google Play.
+const googlePlayInstaller = 'com.android.vending';
 
-  const AppStore(this.label);
-
-  final String label;
-
-  Uri pageFor(String packageName) => switch (this) {
-    googlePlay => Uri.https('play.google.com', '/store/apps/details', {
-      'id': packageName,
-    }),
-    ruStore => Uri.https('www.rustore.ru', '/catalog/app/$packageName'),
-  };
-
-  /// Куда вести за обновлением: в магазин, откуда поставили. Поставили не
-  /// из магазина (APK вручную) — в оба на выбор. На iOS страницы в App
-  /// Store ещё нет — пусто.
-  static List<AppStore> forInstaller(String? installer, {bool? android}) {
-    if (!(android ?? _isAndroid)) return const [];
-    return switch (installer) {
-      'com.android.vending' => const [googlePlay],
-      'ru.vk.store' => const [ruStore],
-      _ => const [googlePlay, ruStore],
-    };
-  }
-
-  static bool get _isAndroid => !kIsWeb && Platform.isAndroid;
-}
+/// Страница приложения в Google Play.
+Uri playPage(String packageName) =>
+    Uri.https('play.google.com', '/store/apps/details', {'id': packageName});
 
 /// «Обновите приложение» (ревью №11): встаёт вместо всего приложения, когда
 /// сервер сказал, что сборка устарела ([AppUpdate]). Ни «Назад», ни
-/// навигации — только в магазин или в поддержку.
-class UpdateRequiredScreen extends StatelessWidget {
-  const UpdateRequiredScreen({super.key, this.appBuild, this.android});
+/// навигации — только обновиться или написать в поддержку.
+///
+/// Поставили из Google Play — окно обновления Play ([PlayUpdate], immediate)
+/// открывается само; закрыли его — «Обновить» откроет снова. Play ещё не
+/// видит новую сборку (кеш магазина, раскатка не на 100%) — «Обновить» ведёт
+/// на страницу приложения. Поставили не из Play (APK вручную) — только
+/// страница; на iOS страницы в App Store ещё нет — без кнопки.
+class UpdateRequiredScreen extends StatefulWidget {
+  const UpdateRequiredScreen({
+    super.key,
+    this.appBuild,
+    this.android,
+    this.playUpdate,
+  });
 
   /// Сборка; null — [AppBuild.info].
   final AppBuildInfo? appBuild;
@@ -53,7 +41,80 @@ class UpdateRequiredScreen extends StatelessWidget {
   /// Платформа для тестов; null — настоящая.
   final bool? android;
 
-  Future<void> _open(BuildContext context, Uri uri) async {
+  /// Обновление из Play; null — [PluginPlayUpdate].
+  final PlayUpdate? playUpdate;
+
+  @override
+  State<UpdateRequiredScreen> createState() => _UpdateRequiredScreenState();
+}
+
+class _UpdateRequiredScreenState extends State<UpdateRequiredScreen>
+    with WidgetsBindingObserver {
+  late final AppBuildInfo? _info = widget.appBuild ?? AppBuild.info;
+  late final PlayUpdate _play = widget.playUpdate ?? const PluginPlayUpdate();
+  late final bool _android = widget.android ?? (!kIsWeb && Platform.isAndroid);
+
+  /// Поставлено из Google Play — можно обновить поверх приложения.
+  late final bool _fromPlay =
+      _android && _info?.installerStore == googlePlayInstaller;
+
+  /// Идёт проверка или окно обновления Play: кнопка ждёт, чтобы двойное
+  /// нажатие не запустило обновление дважды.
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_fromPlay) {
+      WidgetsBinding.instance.addObserver(this);
+      _updateInPlay(openPageIfNone: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_fromPlay) WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Свернули приложение посреди обновления — Google велит продолжить его
+  /// при возврате, иначе человек застрянет на этом экране.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_busy) {
+      _updateInPlay(openPageIfNone: false, onlyInProgress: true);
+    }
+  }
+
+  /// Спросить Play и, если обновление есть, открыть его окно. Play
+  /// обновления не видит — по нажатию кнопки ведём на страницу приложения.
+  Future<void> _updateInPlay({
+    required bool openPageIfNone,
+    bool onlyInProgress = false,
+  }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    var openPage = false;
+    try {
+      final state = await _play.check();
+      final start = onlyInProgress
+          ? state == PlayUpdateState.inProgress
+          : state != PlayUpdateState.none;
+      if (start) {
+        final outcome = await _play.startImmediate();
+        openPage = openPageIfNone && outcome == PlayUpdateOutcome.failed;
+      } else {
+        openPage = openPageIfNone;
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (openPage && mounted) await _openPlayPage();
+  }
+
+  Future<void> _openPlayPage() => _open(playPage(_info!.packageName));
+
+  Future<void> _open(Uri uri) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     var ok = false;
     try {
@@ -71,10 +132,7 @@ class UpdateRequiredScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final info = appBuild ?? AppBuild.info;
-    final stores = info == null
-        ? const <AppStore>[]
-        : AppStore.forInstaller(info.installerStore, android: android);
+    final canUpdate = _android && _info != null;
 
     return PopScope(
       canPop: false,
@@ -99,29 +157,29 @@ class UpdateRequiredScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  stores.isEmpty
-                      ? 'Эта версия больше не поддерживается. Установите '
-                            'новую из магазина приложений.'
-                      : 'Эта версия больше не поддерживается. Новая — уже '
-                            'в магазине, заказы и отчёты сохранятся.',
+                  canUpdate
+                      ? 'Эта версия больше не поддерживается. Новая — уже '
+                            'в Google Play, заказы и отчёты сохранятся.'
+                      : 'Эта версия больше не поддерживается. Установите '
+                            'новую из магазина приложений.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 14, height: 1.4, color: c.text2),
                 ),
                 const Spacer(),
-                for (final store in stores) ...[
+                if (canUpdate) ...[
                   CtaPrimary(
-                    label: stores.length == 1
-                        ? 'Обновить'
-                        : 'Обновить в ${store.label}',
+                    label: _fromPlay ? 'Обновить' : 'Обновить в Google Play',
                     icon: Icons.download_rounded,
-                    onPressed: () =>
-                        _open(context, store.pageFor(info!.packageName)),
+                    loading: _busy,
+                    onPressed: _fromPlay
+                        ? () => _updateInPlay(openPageIfNone: true)
+                        : _openPlayPage,
                   ),
                   const SizedBox(height: 10),
                 ],
                 CtaGhost(
                   label: 'Написать в поддержку',
-                  onPressed: () => _open(context, SupportConfig.telegramUri),
+                  onPressed: () => _open(SupportConfig.telegramUri),
                 ),
               ],
             ),

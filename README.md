@@ -60,9 +60,20 @@ devRelease без ключа подписывается отладочным —
 (`min_build` в `GET /config`, `APP_MIN_BUILD` в `.env` бекенда): старой
 сборке он отвечает 426, и `AppUpdate` (`lib/state/app_update.dart`) вместо
 всего приложения показывает «Обновите приложение»
-(`UpdateRequiredScreen`) — со ссылкой в магазин, откуда поставили
-(`installerStore`: Google Play или RuStore; APK вручную — оба). При запуске
-`AppUpdate.checkOnStart` сверяется с `/config` сразу, не дожидаясь запроса.
+(`UpdateRequiredScreen`). При запуске `AppUpdate.checkOnStart` сверяется с
+`/config` сразу, не дожидаясь запроса.
+
+Приложение публикуется только в Google Play (в RuStore — нет). Поставили из
+Play (`installerStore` = `com.android.vending`) — экран сам открывает окно
+обновления Play поверх приложения (In-App Updates, режим immediate:
+`PlayUpdate`, `lib/data/play_update.dart`, плагин `in_app_update`); закрыли
+окно — «Обновить» открывает его снова, свернули посреди обновления — оно
+продолжается при возврате. Play новую сборку ещё не видит (кеш магазина до
+суток, раскатка не на 100%) — «Обновить» ведёт на страницу приложения.
+Поставили не из Play (APK вручную, `flutter run`) — только ссылка на
+страницу; на iOS кнопки нет. Обязательность решает только сервер
+(`min_build`/426), приоритет обновления Play не используется. Проверить окно
+Play можно лишь на сборке из Play (внутренний тест или Internal App Sharing).
 
 iOS: минимум **15.5** — этого требует ML Kit (скан VIN). Версию держат
 `ios/Runner.xcodeproj/project.pbxproj` и `ios/Podfile`; в Podfile перечислены
