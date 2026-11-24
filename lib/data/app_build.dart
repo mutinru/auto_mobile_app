@@ -19,6 +19,7 @@ abstract final class AppBuild {
       final p = await PackageInfo.fromPlatform();
       _info = AppBuildInfo(
         number: int.tryParse(p.buildNumber),
+        version: p.version,
         packageName: p.packageName,
         installerStore: p.installerStore,
       );
@@ -36,13 +37,31 @@ class AppBuildInfo {
   const AppBuildInfo({
     required this.number,
     required this.packageName,
+    this.version,
     this.installerStore,
   });
 
   final int? number;
+
+  /// Название версии (`versionName`, «1.0.0» из `pubspec.yaml`). Сборки
+  /// различает не оно, а [number].
+  final String? version;
   final String packageName;
 
   /// Пакет магазина-установщика: `com.android.vending` — Google Play,
   /// `ru.vk.store` — RuStore; null — поставили APK вручную или iOS.
   final String? installerStore;
+
+  /// «Версия 1.0.0 (412)» — внизу профиля, чтобы человек мог назвать сборку
+  /// поддержке; в скобках [number], его сервер сравнивает с `min_build`.
+  /// Ничего не известно — null.
+  String? get label {
+    final name = version?.isNotEmpty == true ? version : null;
+    if (name == null && number == null) return null;
+    return [
+      'Версия',
+      ?name,
+      if (number != null) '($number)',
+    ].join(' ');
+  }
 }

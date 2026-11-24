@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/api_client.dart';
+import '../../data/app_build.dart';
 import '../../data/auth_service.dart';
 import '../../data/session_repository.dart';
 import '../../theme/app_colors.dart';
@@ -24,6 +25,7 @@ class ProfileAppRows extends StatelessWidget {
     required this.deleting,
     required this.onLogout,
     required this.onDeleteAccount,
+    this.appBuild,
   });
 
   final AuthService auth;
@@ -33,8 +35,12 @@ class ProfileAppRows extends StatelessWidget {
   final VoidCallback onLogout;
   final VoidCallback onDeleteAccount;
 
+  /// Сборка для строки версии; null — [AppBuild.info].
+  final AppBuildInfo? appBuild;
+
   @override
   Widget build(BuildContext context) {
+    final version = (appBuild ?? AppBuild.info)?.label;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -112,6 +118,15 @@ class ProfileAppRows extends StatelessWidget {
               : const SizedBox.shrink(),
           onTap: deleting ? null : onDeleteAccount,
         ),
+        // какая сборка стоит — назвать поддержке и сверить с min_build
+        if (version != null) ...[
+          const SizedBox(height: 18),
+          Text(
+            version,
+            textAlign: TextAlign.center,
+            style: context.text.orderMeta.copyWith(color: context.colors.text3),
+          ),
+        ],
       ],
     );
   }

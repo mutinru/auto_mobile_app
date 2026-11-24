@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:auto_podbor_mobile/data/api_exception.dart';
+import 'package:auto_podbor_mobile/data/app_build.dart';
 import 'package:auto_podbor_mobile/data/auth_service.dart';
 import 'package:auto_podbor_mobile/data/mock_order_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_verification_repository.dart';
@@ -52,6 +53,31 @@ void main() {
       onDeleteAccount: onDeleteAccount ?? () async {},
     ),
   );
+
+  testWidgets('внизу профиля — версия и номер сборки', (tester) async {
+    tallScreen(tester);
+    AppBuild.debugInfo = const AppBuildInfo(
+      number: 412,
+      version: '1.0.0',
+      packageName: 'com.bitnebit.app',
+    );
+    addTearDown(() => AppBuild.debugInfo = null);
+
+    await tester.pumpWidget(app(required: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Версия 1.0.0 (412)'), findsOneWidget);
+  });
+
+  testWidgets('сборка неизвестна — строки версии нет', (tester) async {
+    tallScreen(tester);
+    AppBuild.debugInfo = null;
+
+    await tester.pumpWidget(app(required: false));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Версия'), findsNothing);
+  });
 
   testWidgets('«Выйти» спрашивает подтверждение, «Отмена» ничего не делает', (
     tester,

@@ -105,6 +105,27 @@ void main() {
     });
   });
 
+  test('подпись версии: название и номер сборки', () {
+    const pkg = 'com.bitnebit.app';
+    expect(
+      const AppBuildInfo(number: 412, version: '1.0.0', packageName: pkg).label,
+      'Версия 1.0.0 (412)',
+    );
+    expect(
+      const AppBuildInfo(number: 412, packageName: pkg).label,
+      'Версия (412)',
+    );
+    expect(
+      const AppBuildInfo(
+        number: null,
+        version: '1.0.0',
+        packageName: pkg,
+      ).label,
+      'Версия 1.0.0',
+    );
+    expect(const AppBuildInfo(number: null, packageName: pkg).label, isNull);
+  });
+
   test('ссылка на страницу приложения в Google Play', () {
     expect(
       playPage('com.bitnebit.app').toString(),
