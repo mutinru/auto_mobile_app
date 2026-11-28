@@ -1,4 +1,4 @@
-.PHONY: run-dev run-prod build-apk-dev build-apk-prod build-appbundle-prod build-ios-dev build-ios-prod analyze test
+.PHONY: run-dev run-prod build-apk-dev build-apk-prod publish-prod build-appbundle-prod build-ios-dev build-ios-prod analyze test
 
 FLAVOR_DEV=dev
 FLAVOR_PROD=prod
@@ -30,6 +30,19 @@ build-apk-dev:
 ## Prod APK (com.bitnebit.app) — для установки на телефон
 build-apk-prod:
 	flutter build apk --flavor $(FLAVOR_PROD) $(BUILD)
+
+## Prod APK заказчику и знакомым — Firebase App Distribution, группа testers
+## (письмо с ссылкой приходит им само). Что нового:
+##   make publish-prod NOTES="Исправлен вход по коду"
+## Вход в CLI — firebase login под аккаунтом с доступом к проекту.
+FIREBASE_PROD_APP=1:185654237401:android:8f0988d5067f71b4a9c6c8
+TESTER_GROUPS ?= testers
+export NOTES
+
+publish-prod: build-apk-prod
+	firebase appdistribution:distribute build/app/outputs/flutter-apk/app-prod-release.apk \
+		--app $(FIREBASE_PROD_APP) --groups $(TESTER_GROUPS) \
+		--release-notes "$${NOTES:-Сборка $(BUILD_NUMBER)}"
 
 ## Prod AAB для Google Play
 build-appbundle-prod:
