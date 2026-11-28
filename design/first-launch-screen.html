@@ -159,7 +159,7 @@
   }
   .battery::before { content: ''; display: block; width: 80%; height: 100%; background: currentColor; border-radius: 1px; }
 
-  /* ============== Верхняя панель: поддержка + тема ============== */
+  /* ============== Верхняя панель: аккаунт + тема ============== */
   .top-row {
     display: flex; justify-content: space-between; align-items: center;
     padding: 20px 20px 0;
@@ -175,6 +175,32 @@
   .support-btn:hover { background: var(--bg-2); }
   .support-btn svg { color: var(--text-2); }
   .support-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--online); }
+
+  /* Пилюля аккаунта — формой как .support-btn. Гостю «Войти», вошедшему
+     аватар и имя (клик в макете переключает вариант). */
+  .account-btn {
+    display: inline-flex; align-items: center; gap: 7px; max-width: 200px;
+    background: var(--bg-1); border: 1px solid var(--line); color: var(--text-1);
+    border-radius: 999px; padding: 5px 8px 5px 9px; cursor: pointer;
+    font-family: inherit; font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em;
+    transition: background-color 0.2s, border-color 0.2s;
+  }
+  .account-btn:hover { background: var(--bg-2); }
+  .account-btn > svg { color: var(--text-2); flex-shrink: 0; }
+  .account-btn .acc-arrow { color: var(--text-3); }
+  .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .account-ava {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--avatar-from, #4a5568), var(--avatar-to, #2d3748));
+    color: #fff; font-size: 9.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .screen[data-signed="true"] .account-btn { padding-left: 5px; }
+  .screen:not([data-signed="true"]) .signed-only,
+  .screen[data-signed="true"] .guest-only { display: none; }
+
+  /* Поддержка — внизу по центру, вне прокрутки: нужна и до входа */
+  .fl-support { display: flex; justify-content: center; padding: 8px 20px 16px; }
 
   .theme-switch {
     position: relative; display: flex; align-items: center;
@@ -307,12 +333,14 @@
             </div>
           </div>
 
-          <!-- Поддержка слева, тема справа -->
+          <!-- Аккаунт слева, тема справа -->
           <div class="top-row">
-            <button class="support-btn" id="openSupport" aria-label="Связаться с поддержкой">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20a3 3 0 0 1-3 2h-3"/></svg>
-              Поддержка
-              <span class="support-dot"></span>
+            <button class="account-btn" id="account" aria-label="Войти">
+              <svg class="guest-only" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+              <span class="account-ava signed-only">ИП</span>
+              <span class="account-name guest-only">Войти</span>
+              <span class="account-name signed-only">Иван Петров</span>
+              <svg class="acc-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
             </button>
 
             <button class="theme-switch" id="themeSwitch" aria-label="Переключить тему">
@@ -333,8 +361,10 @@
               </svg>
             </div>
 
-            <h1 class="fl-title">Что вас сюда привело?</h1>
-            <p class="fl-sub">Настроим главный экран. Переключить режим можно в любой момент — регистрация пока не нужна.</p>
+            <h1 class="fl-title guest-only">Что вас сюда привело?</h1>
+            <h1 class="fl-title signed-only">Куда перейти?</h1>
+            <p class="fl-sub guest-only">Настроим главный экран. Переключить режим можно в любой момент, а войти — когда понадобится.</p>
+            <p class="fl-sub signed-only">Аккаунт один на оба сценария — переключиться можно в любой момент.</p>
 
             <button class="fl-card buy">
               <span class="fl-ico">
@@ -364,7 +394,15 @@
 
             <button class="cta-ghost">Просто посмотрю</button>
 
-            <p class="fl-note">Это не роль и не регистрация — только вид главного экрана. Аккаунт остаётся один на оба сценария.</p>
+            <p class="fl-note guest-only">Это не роль и не регистрация — только вид главного экрана. Аккаунт остаётся один на оба сценария.</p>
+          </div>
+
+          <div class="fl-support">
+            <button class="support-btn" id="openSupport" aria-label="Связаться с поддержкой">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20a3 3 0 0 1-3 2h-3"/></svg>
+              Поддержка
+              <span class="support-dot"></span>
+            </button>
           </div>
 
           <!-- ============== Шторка поддержки ============== -->
@@ -431,7 +469,7 @@
         </div>
       </div>
 
-      <div class="frame-note">Сверху слева — <b>поддержка</b>, доступна ещё до регистрации и открывается шторкой. Справа — <b>переключатель темы</b>: тёмная (по умолчанию) и светлая.</div>
+      <div class="frame-note">Сверху слева — <b>пилюля аккаунта</b>: гостю «Войти» (вход и обратно сюда), вошедшему — аватар и имя, ведёт в профиль; клик в макете переключает вариант. Справа — <b>переключатель темы</b>: тёмная (по умолчанию) и светлая; вошедшему перед ним — колокольчик. Внизу по центру — <b>поддержка</b>, доступна ещё до входа и открывается шторкой.</div>
     </div>
   </div>
 
@@ -457,6 +495,11 @@
         screen.classList.toggle('support-open', open);
         sheet.setAttribute('aria-hidden', open ? 'false' : 'true');
       }
+      document.getElementById('account').addEventListener('click', function () {
+        var signed = screen.getAttribute('data-signed') === 'true';
+        screen.setAttribute('data-signed', signed ? 'false' : 'true');
+        this.setAttribute('aria-label', signed ? 'Войти' : 'Открыть профиль');
+      });
       document.getElementById('openSupport').addEventListener('click', function () { setSupport(true); });
       document.getElementById('closeSupport').addEventListener('click', function () { setSupport(false); });
       document.getElementById('backdrop').addEventListener('click', function () { setSupport(false); });

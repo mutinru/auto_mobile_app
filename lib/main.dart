@@ -575,7 +575,7 @@ class _RootGateState extends State<_RootGate> {
     _openHome(section, animate: false);
   }
 
-  /// Иконка профиля в любом разделе. Стор — сессии: счётчики профиля видят
+  /// Иконка профиля в любом разделе и пилюля аккаунта на вопросе. Стор — сессии: счётчики профиля видят
   /// те же списки, что и разделы поверх него.
   void _openProfile() => _nav.openProfile(() {
     final store = _orders.store;
@@ -583,18 +583,33 @@ class _RootGateState extends State<_RootGate> {
       auth: _auth,
       store: store,
       verification: _verification,
-      onMyOrders: () => _nav.openFromProfile(
-        HomeSection.myOrders,
-        () => _sectionScreen(HomeSection.myOrders, store),
-      ),
-      onNearbyOrders: () => _nav.openFromProfile(
-        HomeSection.nearby,
-        () => _sectionScreen(HomeSection.nearby, store),
-      ),
+      onMyOrders: () => _openFromProfile(HomeSection.myOrders, store),
+      onNearbyOrders: () => _openFromProfile(HomeSection.nearby, store),
       onLogout: _logout,
       onDeleteAccount: _deleteAccount,
     );
   });
+
+  /// Раздел из профиля. Профиль открыт с вопроса — дома нет, и раздел
+  /// становится домом ([SectionNav.openFromProfile]): запоминаем его, как
+  /// выбор на вопросе.
+  void _openFromProfile(HomeSection section, OrderStore store) {
+    if (_nav.home == null) unawaited(widget.lastSection?.save(section));
+    _nav.openFromProfile(section, () => _sectionScreen(section, store));
+  }
+
+  /// Пилюля аккаунта на вопросе: вошедшему — профиль, гостю — вход. После
+  /// входа — снова вопрос, уже вошедшим: гость пришёл войти, а не в раздел.
+  void _onAccount() {
+    if (_auth.isAuthenticated) {
+      _openProfile();
+      return;
+    }
+    _pushLogin(
+      onLoggedIn: () => Navigator.of(context).popUntil((r) => r.isFirst),
+      onBrowse: () => Navigator.of(context).pushReplacement(_feedRoute()),
+    );
+  }
 
   /// Выход: снова виден вопрос о намерении, последний раздел забыт. Стор
   /// заказов сбрасывает [OrderSession] — данные прошлого пользователя
@@ -654,6 +669,9 @@ class _RootGateState extends State<_RootGate> {
       listenable: _auth,
       builder: (context, _) => IntentScreen(
         signedIn: _auth.isAuthenticated,
+        accountName: _auth.user?.name,
+        accountAvatarUrl: _auth.user?.avatarUrl,
+        onAccount: _onAccount,
         onChoose: (intent) => switch (intent) {
           AppIntent.buy => _openMyOrders(),
           AppIntent.work => _openNearbyOrders(),

@@ -22,7 +22,7 @@ void main() {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: theme.mode,
-        home: IntentScreen(onChoose: (_) {}),
+        home: IntentScreen(onChoose: (_) {}, onAccount: () {}),
       ),
     ),
   );

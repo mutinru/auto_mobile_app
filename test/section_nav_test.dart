@@ -167,6 +167,38 @@ void main() {
     expect(nav.home, isNull);
   });
 
+  testWidgets('профиль с вопроса: раздел из него становится домом', (
+    tester,
+  ) async {
+    await start(tester);
+    await profile(tester);
+    expect(stack, ['вопрос', 'профиль']);
+    expect(nav.home, isNull);
+
+    await fromProfile(tester, HomeSection.myOrders);
+    expect(stack, ['вопрос', 'мои']);
+    expect(nav.home, HomeSection.myOrders);
+    expect(nav.profileOpen, isFalse);
+
+    // дальше — обычная цепочка поверх нового дома
+    await profile(tester);
+    await fromProfile(tester, HomeSection.nearby);
+    expect(stack, ['вопрос', 'мои', 'профиль', 'рядом']);
+
+    await back(tester);
+    await back(tester);
+    await back(tester);
+    expect(stack, ['вопрос']);
+  });
+
+  testWidgets('профиль с вопроса, «назад» — снова вопрос', (tester) async {
+    await start(tester);
+    await profile(tester);
+    await back(tester);
+    expect(stack, ['вопрос']);
+    expect(nav.profileOpen, isFalse);
+  });
+
   testWidgets('дом без анимации появляется сразу', (tester) async {
     await start(tester);
     nav.openHome(

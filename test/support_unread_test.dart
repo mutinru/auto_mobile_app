@@ -91,7 +91,7 @@ void main() {
       return unread;
     }
 
-    final intent = IntentScreen(onChoose: (_) {});
+    final intent = IntentScreen(onChoose: (_) {}, onAccount: () {});
 
     testWidgets('стартовый экран: «Поддержка» с числом, при 0 — без', (
       tester,
@@ -104,6 +104,25 @@ void main() {
       await unread.refresh();
       await tester.pump();
       expect(find.byType(UnreadBadge), findsNothing);
+      unread.dispose();
+    });
+
+    testWidgets('стартовый экран вошедшего: бейдж и на пилюле профиля', (
+      tester,
+    ) async {
+      final repo = MockChatRepository(supportUnread: 2);
+      final unread = await pump(
+        tester,
+        IntentScreen(
+          onChoose: (_) {},
+          onAccount: () {},
+          signedIn: true,
+          accountName: 'Иван',
+        ),
+        repo: repo,
+      );
+      // «Поддержка» внизу и пилюля профиля в шапке
+      expect(find.widgetWithText(UnreadBadge, '2'), findsNWidgets(2));
       unread.dispose();
     });
 
