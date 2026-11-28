@@ -195,10 +195,18 @@ String vinReportLine(VinReportItem item) => [
 
 /// Купленные пакеты отчётов — вход из профиля.
 class VinReportsScreen extends StatefulWidget {
-  const VinReportsScreen({super.key, required this.repository, this.auth});
+  const VinReportsScreen({
+    super.key,
+    required this.repository,
+    this.auth,
+    this.onOrderInspection,
+  });
 
   final VinReportRepository repository;
   final AuthService? auth;
+
+  /// «Заказать осмотр» на пустом списке. null — кнопки нет.
+  final VoidCallback? onOrderInspection;
 
   @override
   State<VinReportsScreen> createState() => _VinReportsScreenState();
@@ -245,14 +253,28 @@ class _VinReportsScreenState extends State<VinReportsScreen> {
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Text(
-                          'Пока пусто. Укажите VIN при заказе осмотра — '
-                          'если машину уже смотрели, отчёт можно купить.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: context.colors.text3,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Пока пусто. Укажите VIN при заказе осмотра — '
+                              'если машину уже смотрели, отчёт можно купить.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: context.colors.text3,
+                              ),
+                            ),
+                            if (widget.onOrderInspection case final onOrder?)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: CtaFlat(
+                                  label: 'Заказать осмотр',
+                                  icon: Icons.add,
+                                  onPressed: onOrder,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     )

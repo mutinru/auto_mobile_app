@@ -42,45 +42,65 @@ class _OrderKindSheet extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            'Что нужно сделать?',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.34,
-              color: context.colors.text1,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'От этого зависит форма заказа и кто откликнется',
-            style: TextStyle(fontSize: 12, color: context.colors.text2),
-          ),
-          const SizedBox(height: 14),
-          _KindOption(
-            kind: OrderKind.inspection,
-            icon: Icons.assignment_outlined,
-            iconBg: context.colors.statusInfo,
-            iconInk: context.colors.infoInk,
-            name: 'Осмотреть конкретную машину',
-            description:
-                'Нашёл объявление. Специалист приедет по адресу, '
-                'проверит кузов, двигатель и документы и пришлёт отчёт.',
-            facts: const ['1–2 дня', 'одна машина', 'отчёт'],
-          ),
-          _KindOption(
-            kind: OrderKind.selection,
-            icon: Icons.search,
-            iconBg: context.colors.modeBuy,
-            iconInk: context.colors.modeBuyInk,
-            name: 'Подобрать автомобиль',
-            description:
-                'Знаю, чего хочу, но машины ещё нет. '
-                'Подборщик найдёт варианты и проверит лучшие.',
-            facts: const ['недели', 'несколько машин'],
-          ),
+          OrderKindChoice(onPick: (kind) => Navigator.of(context).pop(kind)),
         ],
       ),
+    );
+  }
+}
+
+/// Вопрос «Что нужно сделать?» с двумя видами заказа — содержимое листа
+/// выбора. Его же показывают пустые «Мои заказы»: заказывать новичку всё
+/// равно придётся, и лишний тап по «Новый заказ» ни к чему.
+class OrderKindChoice extends StatelessWidget {
+  const OrderKindChoice({super.key, required this.onPick});
+
+  final ValueChanged<OrderKind> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Что нужно сделать?',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.34,
+            color: context.colors.text1,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'От этого зависит форма заказа и кто откликнется',
+          style: TextStyle(fontSize: 12, color: context.colors.text2),
+        ),
+        const SizedBox(height: 14),
+        _KindOption(
+          onTap: () => onPick(OrderKind.inspection),
+          icon: Icons.assignment_outlined,
+          iconBg: context.colors.statusInfo,
+          iconInk: context.colors.infoInk,
+          name: 'Осмотреть конкретную машину',
+          description:
+              'Нашёл объявление. Специалист приедет по адресу, '
+              'проверит кузов, двигатель и документы и пришлёт отчёт.',
+          facts: const ['1–2 дня', 'одна машина', 'отчёт'],
+        ),
+        _KindOption(
+          onTap: () => onPick(OrderKind.selection),
+          icon: Icons.search,
+          iconBg: context.colors.modeBuy,
+          iconInk: context.colors.modeBuyInk,
+          name: 'Подобрать автомобиль',
+          description:
+              'Знаю, чего хочу, но машины ещё нет. '
+              'Подборщик найдёт варианты и проверит лучшие.',
+          facts: const ['недели', 'несколько машин'],
+        ),
+      ],
     );
   }
 }
@@ -88,7 +108,7 @@ class _OrderKindSheet extends StatelessWidget {
 /// .kind-opt
 class _KindOption extends StatelessWidget {
   const _KindOption({
-    required this.kind,
+    required this.onTap,
     required this.icon,
     required this.iconBg,
     required this.iconInk,
@@ -97,7 +117,7 @@ class _KindOption extends StatelessWidget {
     required this.facts,
   });
 
-  final OrderKind kind;
+  final VoidCallback onTap;
   final IconData icon;
   final Color iconBg;
   final Color iconInk;
@@ -110,7 +130,7 @@ class _KindOption extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: InkWell(
-        onTap: () => Navigator.of(context).pop(kind),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(17),
         child: Container(
           padding: const EdgeInsets.all(14),

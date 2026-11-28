@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../data/auth_service.dart';
 import '../../data/profile_repository.dart';
+import '../../models/order.dart';
 import '../../state/order_store.dart';
 import '../../widgets/change_phone_sheet.dart';
 import '../../widgets/payout_sheet.dart';
 import '../../widgets/phone_input.dart';
 import '../blocked_users_screen.dart';
+import '../new_inspection_screen.dart';
 import '../payments_screen.dart';
 import '../vin_report_screen.dart';
 import 'settings_row.dart';
@@ -19,11 +21,29 @@ class ProfileAccountRows extends StatelessWidget {
     required this.auth,
     required this.profile,
     required this.store,
+    required this.onMyOrders,
   });
 
   final AuthService auth;
   final ProfileRepository profile;
   final OrderStore store;
+
+  /// После заказа осмотра из «Купленных отчётов» — в «Мои заказы».
+  final VoidCallback onMyOrders;
+
+  /// «Заказать осмотр» с пустых «Купленных отчётов»: отчёт по VIN
+  /// предлагает форма осмотра. Заказ создан — закрываем отчёты и ведём в
+  /// «Мои заказы», как после формы с витрины.
+  Future<void> _orderInspection(NavigatorState navigator) async {
+    final created = await navigator.push<Order>(
+      MaterialPageRoute(
+        builder: (_) => NewInspectionScreen(store: store, auth: auth),
+      ),
+    );
+    if (created == null || !navigator.mounted) return;
+    navigator.pop();
+    onMyOrders();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,12 +86,15 @@ class ProfileAccountRows extends StatelessWidget {
           icon: Icons.fact_check_outlined,
           label: 'Купленные отчёты',
           trailing: const SettingsChevron(),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) =>
-                  VinReportsScreen(repository: store.vinReports, auth: auth),
-            ),
-          ),
+          onTap: () {
+            final navigator = Navigator.of(context);
+            final screen = VinReportsScreen(
+              repository: store.vinReports,
+              auth: auth,
+              onOrderInspection: () => _orderInspection(navigator),
+            );
+            navigator.push(MaterialPageRoute(builder: (_) => screen));
+          },
         ),
 
         // оплаты размещения и отчётов — с чеками об оплате

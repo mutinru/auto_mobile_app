@@ -91,13 +91,21 @@ class ProfileRolesSection extends StatelessWidget {
 
   /// Там исполнитель мог закрыть заказ — счётчик завершённых перечитываем,
   /// иначе без активных профиль спрятал бы вход по старому нулю.
+  ///
+  /// «Найти заказы рядом» с пустых «Активных» закрывает этот экран и ведёт в
+  /// ленту обычным путём из профиля — по правилам стека разделов.
   Future<void> _openAssigned(BuildContext context) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            MyOrdersScreen(store: store, auth: auth, asExecutor: true),
-      ),
+    final navigator = Navigator.of(context);
+    final screen = MyOrdersScreen(
+      store: store,
+      auth: auth,
+      asExecutor: true,
+      onFindOrders: () {
+        navigator.pop();
+        onNearbyOrders();
+      },
     );
+    await navigator.push(MaterialPageRoute(builder: (_) => screen));
     await auth.refreshUser();
   }
 

@@ -262,6 +262,8 @@ void main() {
     await tester.pumpWidget(list());
     await tester.pumpAndSettle();
     expect(find.textContaining('Пока пусто'), findsOneWidget);
+    // без колбэка кнопки нет
+    expect(find.text('Заказать осмотр'), findsNothing);
 
     await repo.purchaseVinReport(_vin);
     await tester.pumpWidget(const SizedBox());
@@ -289,5 +291,22 @@ void main() {
     expect(find.text('Отчёт'), findsOneWidget);
     expect(find.text('Не рекомендую'), findsOneWidget);
     expect(find.text('Крыло после ДТП'), findsOneWidget);
+  });
+
+  testWidgets('пустые купленные отчёты ведут к заказу осмотра', (tester) async {
+    var ordered = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: VinReportsScreen(
+          repository: _reports(),
+          onOrderInspection: () => ordered++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Заказать осмотр'));
+    expect(ordered, 1);
   });
 }

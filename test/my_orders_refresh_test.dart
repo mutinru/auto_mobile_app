@@ -6,6 +6,7 @@ import 'package:auto_podbor_mobile/data/mock_notification_repository.dart';
 import 'package:auto_podbor_mobile/data/mock_order_repository.dart';
 import 'package:auto_podbor_mobile/models/order.dart';
 import 'package:auto_podbor_mobile/models/order_kind.dart';
+import 'package:auto_podbor_mobile/models/order_page.dart';
 import 'package:auto_podbor_mobile/models/order_status.dart';
 import 'package:auto_podbor_mobile/models/user_summary.dart';
 import 'package:auto_podbor_mobile/screens/auto_refresh.dart';
@@ -35,6 +36,11 @@ class _ServerRepo extends MockOrderRepository {
 
   @override
   Future<List<Order>> fetchAssignedOrders() => _answer(assigned);
+
+  /// Завершённых нет — у «сервера» только то, что положили в списки.
+  @override
+  Future<OrderPage> fetchMyFinishedOrders({int page = 1}) async =>
+      const OrderPage(items: [], hasMore: false);
 }
 
 /// «Мои заказы» и «Взятые заказы» перечитываются сами (QA 2026-11-05 №1).
@@ -68,6 +74,7 @@ void main() {
     bool asExecutor = false,
     NotificationUnread? unread,
     AuthService? auth,
+    VoidCallback? onFindOrders,
   }) async {
     final store = mockStore(
       orders: repo,
@@ -86,7 +93,11 @@ void main() {
     );
     navigator.currentState!.push(
       MaterialPageRoute(
-        builder: (_) => MyOrdersScreen(store: store, asExecutor: asExecutor),
+        builder: (_) => MyOrdersScreen(
+          store: store,
+          asExecutor: asExecutor,
+          onFindOrders: onFindOrders,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -123,7 +134,7 @@ void main() {
   testWidgets('пустой список тоже тянется вниз', (tester) async {
     final repo = _ServerRepo();
     await open(tester, repo);
-    expect(find.text('Пока пусто'), findsOneWidget);
+    expect(find.text('Что нужно сделать?'), findsOneWidget);
 
     repo.mine = [order('Solaris')];
     await pullDown(tester);
@@ -225,5 +236,55 @@ void main() {
 
     expect(card('Solaris'), findsOneWidget);
     expect(card('Creta'), findsOneWidget);
+  });
+
+  testWidgets('пустые «Активные» заказчика — сразу выбор вида заказа', (
+    tester,
+  ) async {
+    await open(tester, _ServerRepo());
+
+    expect(find.text('Осмотреть конкретную машину'), findsOneWidget);
+    expect(find.text('Подобрать автомобиль'), findsOneWidget);
+    // выбор уже на экране — кнопка его не дублирует
+    expect(find.text('Новый заказ'), findsNothing);
+
+    await tester.tap(find.text('Осмотреть конкретную машину'));
+    await tester.pumpAndSettle();
+    expect(find.text('Что осмотреть'), findsOneWidget);
+  });
+
+  testWidgets('с заказами и на «Завершённых» — кнопка «Новый заказ»', (
+    tester,
+  ) async {
+    final repo = _ServerRepo()..mine = [order('Solaris')];
+    await open(tester, repo);
+    expect(find.text('Новый заказ'), findsOneWidget);
+    expect(find.text('Что нужно сделать?'), findsNothing);
+
+    repo.mine = [];
+    await pullDown(tester);
+    await tester.tap(find.text('Завершённые'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Здесь появятся завершённые и отменённые заказы'),
+      findsOneWidget,
+    );
+    expect(find.text('Новый заказ'), findsOneWidget);
+  });
+
+  testWidgets('пустые «Взятые заказы» ведут в ленту', (tester) async {
+    var found = 0;
+    await open(
+      tester,
+      _ServerRepo(),
+      asExecutor: true,
+      onFindOrders: () => found++,
+    );
+
+    expect(find.text('Активных заказов нет'), findsOneWidget);
+    expect(find.text('Что нужно сделать?'), findsNothing);
+    await tester.tap(find.text('Найти заказы рядом'));
+    expect(found, 1);
   });
 }

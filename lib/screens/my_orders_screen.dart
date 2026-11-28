@@ -29,6 +29,7 @@ class MyOrdersScreen extends StatefulWidget {
     this.auth,
     this.asExecutor = false,
     this.onProfile,
+    this.onFindOrders,
   });
 
   final OrderStore store;
@@ -40,6 +41,9 @@ class MyOrdersScreen extends StatefulWidget {
 
   /// Иконка профиля в шапке. null — иконки нет.
   final VoidCallback? onProfile;
+
+  /// «Найти заказы рядом» на пустых «Активных» исполнителя. null — кнопки нет.
+  final VoidCallback? onFindOrders;
 
   @override
   State<MyOrdersScreen> createState() => _MyOrdersScreenState();
@@ -123,6 +127,11 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
   Future<void> _createOrder() async {
     final kind = await showOrderKindSheet(context);
     if (kind == null || !mounted) return;
+    await _openOrderForm(kind);
+  }
+
+  /// Форма заказа выбранного вида — из листа или с пустых «Активных».
+  Future<void> _openOrderForm(OrderKind kind) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => kind.isInspection
@@ -158,6 +167,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
     required bool loading,
     required String? error,
     required VoidCallback onRetry,
+    required Widget empty,
     Widget? footer,
   }) {
     if (error != null && orders.isEmpty) {
@@ -189,16 +199,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
       return _pullable(const Center(child: CircularProgressIndicator()));
     }
 
-    if (orders.isEmpty) {
-      return _pullable(
-        Center(
-          child: Text(
-            'Пока пусто',
-            style: TextStyle(color: context.colors.text3, fontSize: 12),
-          ),
-        ),
-      );
-    }
+    // пустое состояние само тянется вниз: [_emptyActive], [_emptyNote]
+    if (orders.isEmpty) return empty;
 
     final inspections = orders.where((o) => o.isInspection).toList();
     final selections = orders.where((o) => !o.isInspection).toList();
@@ -223,6 +225,47 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
       ],
     );
   }
+
+  /// Пустые «Активные». Заказчику — сразу выбор вида заказа: «Новый заказ»
+  /// он нажал бы всё равно. Исполнителю — путь к ленте, иначе тупик.
+  Widget _emptyActive() {
+    if (!widget.asExecutor) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
+        children: [OrderKindChoice(onPick: _openOrderForm)],
+      );
+    }
+    final onFind = widget.onFindOrders;
+    return _emptyNote(
+      'Активных заказов нет',
+      action: onFind == null
+          ? null
+          // залитая кнопка: текстовая без основной рядом читается как подпись
+          : CtaFlat(
+              label: 'Найти заказы рядом',
+              icon: Icons.search,
+              onPressed: onFind,
+            ),
+    );
+  }
+
+  Widget _emptyNote(String text, {Widget? action}) => _pullable(
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.colors.text3, fontSize: 12),
+          ),
+          if (action != null) ...[const SizedBox(height: 12), action],
+        ],
+      ),
+    ),
+  );
 
   /// «Завершённые» — страницами с сервера ([OrderStore.myFinished]).
   PagedOrders get _finished => widget.asExecutor
@@ -314,6 +357,14 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
             ...finished.items,
           ].where((o) => seen.add(o.id)).toList()..sort(byClosedDesc);
         }
+        // на пустых «Активных» заказчика выбор вида уже на экране —
+        // «Новый заказ» внизу его бы дублировал
+        final kindChoiceShown =
+            !widget.asExecutor &&
+            _tab == 0 &&
+            orders.isEmpty &&
+            !store.isLoadingMine &&
+            store.mineError == null;
         final list = _tab == 0
             ? _list(
                 orders,
@@ -324,12 +375,16 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
                     ? store.assignedError
                     : store.mineError,
                 onRetry: _load,
+                empty: _emptyActive(),
               )
             : _list(
                 orders,
                 loading: finished.isLoading || !finished.isLoaded,
                 error: finished.error,
                 onRetry: finished.load,
+                empty: _emptyNote(
+                  'Здесь появятся завершённые и отменённые заказы',
+                ),
                 footer: _finishedFooter(),
               );
 
@@ -361,7 +416,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
                     child: list,
                   ),
                 ),
-                if (!widget.asExecutor)
+                if (!widget.asExecutor && !kindChoiceShown)
                   BottomCta(
                     children: [
                       CtaPrimary(

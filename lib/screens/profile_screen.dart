@@ -146,6 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       auth: widget.auth,
                       profile: _profile,
                       store: widget.store,
+                      onMyOrders: widget.onMyOrders,
                     ),
                     ProfileAppRows(
                       auth: widget.auth,
