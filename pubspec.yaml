@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # Номер сборки (+1) здесь не меняют: его задаёт `make` (--build-number =
 # число коммитов, BUILD_NUMBER в CI). +1 — только у `flutter run` без make;
 # prod-release с ним Gradle не соберёт. Сервер сравнивает номер с min_build.
-version: 1.0.0+1
+version: 1.0.1+1
 
 environment:
   sdk: ^3.12.2
