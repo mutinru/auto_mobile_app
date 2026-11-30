@@ -9,9 +9,9 @@ import '../state/inspection_store.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_ui.dart';
 
-/// Экран «Скрыть номер» для черновика снимка: номер не проверен, снимок
-/// ждёт здесь «Загрузить». Закрыли без загрузки — черновик остаётся с теми
-/// же рамками, его можно открыть снова.
+/// Экран «Номер на фото» для черновика снимка: номер не проверен, снимок
+/// ждёт здесь «Закрасить и загрузить». Закрыли без загрузки — черновик
+/// остаётся с теми же рамками, его можно открыть снова.
 Future<void> openPlateCheck(
   BuildContext context,
   InspectionStore store,
@@ -46,7 +46,7 @@ Future<void> openPlateMask(
 /// Номер на снимке находит ML Kit (рамки уже закрашены), исполнитель
 /// двигает и растягивает их, добавляет или убирает. «Номера в кадре нет»
 /// только снимает рамки (их можно вернуть) — отправляет снимок отдельная
-/// кнопка «Загрузить». Закрашивается сжатая копия, она же уходит на сервер:
+/// кнопка «Закрасить и загрузить». Закрашивается сжатая копия, она же уходит на сервер:
 /// снимок с номером с телефона не уходит.
 class PlateMaskScreen extends StatefulWidget {
   const PlateMaskScreen({
@@ -174,8 +174,11 @@ class _PlateMaskScreenState extends State<PlateMaskScreen> {
     _selected = null;
   });
 
-  void _updateBox(int i, Rect box) => setState(() {
-    _boxes = [..._boxes]..[i] = box;
+  /// Правка рамки — от текущего состояния, а не от снимка в замыкании
+  /// жеста: между двумя отрисовками приходит несколько сдвигов пальца, и
+  /// счёт от рамки последней отрисовки терял все, кроме последнего.
+  void _updateBox(int i, Rect Function(Rect current) change) => setState(() {
+    _boxes = [..._boxes]..[i] = change(_boxes[i]);
   });
 
   Future<void> _upload() async {
@@ -229,7 +232,7 @@ class _PlateMaskScreenState extends State<PlateMaskScreen> {
 
   @override
   void dispose() {
-    // закрыли без «Загрузить» — черновик ждёт дальше, с этими же рамками
+    // закрыли без «Закрасить и загрузить» — черновик ждёт дальше, с этими же рамками
     if (_isDraft && !_done && !_loading) {
       unawaited(
         widget.store.keepDraft(
@@ -251,7 +254,7 @@ class _PlateMaskScreenState extends State<PlateMaskScreen> {
           children: [
             DetailHead(
               eyebrow: widget.title,
-              title: 'Скрыть номер',
+              title: 'Номер на фото',
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(child: _body()),
@@ -345,7 +348,7 @@ class _PlateMaskScreenState extends State<PlateMaskScreen> {
               key: const ValueKey('plate-upload'),
               label: _boxes.isEmpty
                   ? 'Загрузить без закрашивания'
-                  : 'Загрузить',
+                  : 'Закрасить и загрузить',
               loading: _saving,
               onPressed: _boxes.isNotEmpty || _noPlate ? _upload : null,
             ),
@@ -387,7 +390,7 @@ class _Canvas extends StatelessWidget {
   final List<Rect> boxes;
   final int? selected;
   final ValueChanged<int?> onSelect;
-  final void Function(int index, Rect box) onChanged;
+  final void Function(int index, Rect Function(Rect current) change) onChanged;
 
   static const _minSide = 0.04;
 
@@ -423,8 +426,8 @@ class _Canvas extends StatelessWidget {
                 onPanStart: (_) => onSelect(i),
                 onPanUpdate: (d) => onChanged(
                   i,
-                  _clamp(
-                    box.shift(
+                  (current) => _clamp(
+                    current.shift(
                       Offset(d.delta.dx / area.width, d.delta.dy / area.height),
                     ),
                   ),
@@ -453,12 +456,12 @@ class _Canvas extends StatelessWidget {
                         onPanStart: (_) => onSelect(i),
                         onPanUpdate: (d) => onChanged(
                           i,
-                          _clamp(
+                          (current) => _clamp(
                             Rect.fromLTRB(
-                              box.left,
-                              box.top,
-                              box.right + d.delta.dx / area.width,
-                              box.bottom + d.delta.dy / area.height,
+                              current.left,
+                              current.top,
+                              current.right + d.delta.dx / area.width,
+                              current.bottom + d.delta.dy / area.height,
                             ),
                           ),
                         ),

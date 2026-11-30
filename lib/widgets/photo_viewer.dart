@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'api_error.dart';
 import 'confirm_sheet.dart';
+import 'ui/buttons.dart';
 
 /// Одно фото на весь экран: табличка VIN, одометр. [thumbUrl] — превью,
 /// которое видно, пока грузится полный кадр.
@@ -185,43 +186,54 @@ class _PhotoViewerState extends State<PhotoViewer> {
                   ),
                 ),
               ),
-            if (widget.captions?.elementAtOrNull(_index) case final caption?)
+            // подпись снимка и «Скрыть номер» — внизу, под пальцем: иконка
+            // без подписи у корзины не читалась как действие
+            if (widget.captions?.elementAtOrNull(_index) != null ||
+                widget.onMaskPlate != null)
               Positioned(
                 left: 16,
                 right: 16,
                 bottom: 20,
-                child: IgnorePointer(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      caption,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 13, color: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
-            if (widget.onMaskPlate case final onMaskPlate?)
-              Positioned(
-                top: 12,
-                right: widget.onDelete != null ? 66 : 14,
-                child: IconButton(
-                  tooltip: 'Скрыть номер',
-                  onPressed: _deleting
-                      ? null
-                      : () {
-                          Navigator.of(context).pop();
-                          onMaskPlate(_index);
-                        },
-                  icon: const Icon(Icons.blur_on_outlined, size: 18),
-                  style: buttonStyle,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.captions?.elementAtOrNull(_index)
+                        case final caption?)
+                      IgnorePointer(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            caption,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (widget.onMaskPlate case final onMaskPlate?) ...[
+                      const SizedBox(height: 12),
+                      CtaFlat(
+                        key: const ValueKey('viewer-mask-plate'),
+                        label: 'Скрыть номер',
+                        icon: Icons.blur_on_outlined,
+                        onPressed: _deleting
+                            ? null
+                            : () {
+                                Navigator.of(context).pop();
+                                onMaskPlate(_index);
+                              },
+                      ),
+                    ],
+                  ],
                 ),
               ),
             if (widget.onDelete != null)

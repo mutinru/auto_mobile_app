@@ -81,7 +81,7 @@ class InspectionSummaryScreen extends StatelessWidget {
                           ),
                         const SizedBox(height: 22),
                       ],
-                      // черновики: номер не проверен — без «Загрузить» снимок
+                      // черновики: номер не проверен — без «Закрасить и загрузить» снимок
                       // не уйдёт, а отчёт не отправится
                       if (drafts.isNotEmpty) ...[
                         SectionHead(
@@ -152,8 +152,8 @@ class InspectionSummaryScreen extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text(
                             drafts.length == store.pendingCount
-                                ? 'Проверьте номер на фото и нажмите '
-                                      '«Загрузить» (${drafts.length})'
+                                ? 'Проверьте номер на фото — без этого '
+                                      'снимки не уйдут (${drafts.length})'
                                 : store.isWaitingForNetwork
                                 ? 'Нет связи — отчёт отправится, когда '
                                       'сохранятся все изменения '
@@ -187,7 +187,7 @@ class InspectionSummaryScreen extends StatelessWidget {
       store.photoTitle(panelId: draft.panelId, slot: draft.slot);
 }
 
-/// Фото ждёт проверки номера; тап — экран «Скрыть номер».
+/// Фото ждёт проверки номера; тап — экран «Номер на фото».
 class _DraftItem extends StatelessWidget {
   const _DraftItem({required this.title, required this.onTap});
 
@@ -228,7 +228,7 @@ class _DraftItem extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'фото ждёт «Загрузить»',
+                    'номер на фото не проверен',
                     style: TextStyle(
                       fontSize: 11,
                       color: context.colors.progressText,

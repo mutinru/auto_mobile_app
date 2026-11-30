@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 
 import 'package:auto_podbor_mobile/data/mock_inspection_repository.dart';
 import 'package:auto_podbor_mobile/data/plate_tools.dart';
+import 'package:auto_podbor_mobile/models/inspection_panel.dart';
 import 'package:auto_podbor_mobile/models/inspection_verdict.dart';
 import 'package:auto_podbor_mobile/models/photo_slot.dart';
 import 'package:auto_podbor_mobile/screens/inspection_report_screen.dart';
@@ -14,9 +15,10 @@ import 'package:auto_podbor_mobile/screens/overview_photos_screen.dart';
 import 'package:auto_podbor_mobile/screens/plate_mask_screen.dart';
 import 'package:auto_podbor_mobile/state/inspection_store.dart';
 import 'package:auto_podbor_mobile/theme/app_theme.dart';
+import 'package:auto_podbor_mobile/widgets/inspection_photo_capture.dart';
 
-/// «Скрыть номер»: снимок с номером не уходит, пока исполнитель не нажмёт
-/// «Загрузить»; «Номера в кадре нет» только снимает рамки. ML Kit и сжатие
+/// «Номер на фото»: снимок с номером не уходит, пока исполнитель не нажмёт
+/// «Закрасить и загрузить»; «Номера в кадре нет» только снимает рамки. ML Kit и сжатие
 /// подменены ([PlateTools]) — в тестах плагинов нет.
 void main() {
   const found = Rect.fromLTRB(0.3, 0.6, 0.7, 0.7);
@@ -84,25 +86,51 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('найденный номер закрашивается и уходит по «Загрузить»', (
+  testWidgets(
+    'найденный номер закрашивается и уходит по «Закрасить и загрузить»',
+    (
+      tester,
+    ) async {
+      final clientId = await draft();
+      await open(tester, clientId);
+
+      expect(find.text('Номер на фото'), findsOneWidget);
+      expect(find.textContaining('Номер найден'), findsOneWidget);
+      expect(find.byKey(const ValueKey('plate-box-0')), findsOneWidget);
+      // до «Закрасить и загрузить» снимок — черновик
+      expect(store.drafts, hasLength(1));
+
+      await tester.tap(find.byKey(const ValueKey('plate-upload')));
+      await tester.pumpAndSettle();
+
+      expect(masked.single, [found]);
+      expect(find.text('Номер на фото'), findsNothing);
+      expect(store.drafts, isEmpty);
+      expect(store.queuedPhoto(clientId), isNull);
+    },
+  );
+
+  testWidgets('рамка идёт за пальцем, даже если сдвигов больше, чем кадров', (
     tester,
   ) async {
     final clientId = await draft();
     await open(tester, clientId);
 
-    expect(find.text('Скрыть номер'), findsOneWidget);
-    expect(find.textContaining('Номер найден'), findsOneWidget);
-    expect(find.byKey(const ValueKey('plate-box-0')), findsOneWidget);
-    // до «Загрузить» снимок — черновик
-    expect(store.drafts, hasLength(1));
+    final box = find.byKey(const ValueKey('plate-box-0'));
+    final gesture = await tester.startGesture(tester.getCenter(box));
+    // за порог начала перетаскивания
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    final before = tester.getTopLeft(box);
 
-    await tester.tap(find.byKey(const ValueKey('plate-upload')));
-    await tester.pumpAndSettle();
+    // пять сдвигов между двумя отрисовками — как частый сенсор телефона
+    for (var k = 0; k < 5; k++) {
+      await gesture.moveBy(const Offset(0, 6));
+    }
+    await tester.pump();
+    await gesture.up();
 
-    expect(masked.single, [found]);
-    expect(find.text('Скрыть номер'), findsNothing);
-    expect(store.drafts, isEmpty);
-    expect(store.queuedPhoto(clientId), isNull);
+    expect(tester.getTopLeft(box).dy - before.dy, closeTo(30, 0.5));
   });
 
   testWidgets('«Номера в кадре нет» не отправляет и отменяется', (
@@ -133,7 +161,7 @@ void main() {
     expect(store.drafts, isEmpty);
   });
 
-  testWidgets('закрыли без «Загрузить» — черновик с рамками ждёт', (
+  testWidgets('закрыли без «Закрасить и загрузить» — черновик с рамками ждёт', (
     tester,
   ) async {
     final clientId = await draft();
@@ -193,7 +221,7 @@ void main() {
 
     expect(find.text('ПРОВЕРЬТЕ НОМЕР'), findsOneWidget);
     expect(find.text('Общий вид · спереди'), findsOneWidget);
-    expect(find.textContaining('нажмите «Загрузить»'), findsOneWidget);
+    expect(find.textContaining('снимки не уйдут'), findsOneWidget);
     expect(find.text('ИТОГ ГОЛОСОМ'), findsOneWidget);
   });
 
@@ -225,5 +253,97 @@ void main() {
     expect(find.byKey(const ValueKey('report-cover')), findsOneWidget);
     expect(find.byKey(const ValueKey('report-summary-audio')), findsOneWidget);
     expect(find.textContaining('Итог голосом'), findsOneWidget);
+  });
+
+  group('после снимка', () {
+    var detectCalls = 0;
+
+    /// Снимок пункта [panelId] — как после камеры, без плагина выбора.
+    Future<void> shoot(WidgetTester tester, String panelId) async {
+      store = InspectionStore(MockInspectionRepository.blank());
+      await store.load();
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => addInspectionPhoto(
+                  context,
+                  store,
+                  (path: photo, source: PhotoSource.camera, takenAt: null),
+                  panelId: panelId,
+                  title: 'Деталь',
+                ),
+                child: const Text('снять'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('снять'));
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() {
+      detectCalls = 0;
+      final stub = PlateTools.detect;
+      PlateTools.detect = (p) {
+        detectCalls++;
+        return stub(p);
+      };
+    });
+
+    testWidgets('дверь без номера — снимок уходит, экран не открывается', (
+      tester,
+    ) async {
+      PlateTools.detect = (_) async {
+        detectCalls++;
+        return const [];
+      };
+      await shoot(tester, 'front_left_door');
+
+      expect(detectCalls, 1);
+      expect(find.text('Номер на фото'), findsNothing);
+      expect(store.drafts, isEmpty);
+      expect(store.panelById('front_left_door').photos, hasLength(1));
+    });
+
+    testWidgets('номер на снимке двери — сразу «Номер на фото»', (
+      tester,
+    ) async {
+      await shoot(tester, 'front_left_door');
+
+      expect(find.text('Номер на фото'), findsOneWidget);
+      expect(find.textContaining('Номер найден'), findsOneWidget);
+      // до «Закрасить и загрузить» снимок — черновик
+      expect(store.drafts, hasLength(1));
+    });
+
+    testWidgets('бампер — экран без предварительного поиска', (tester) async {
+      PlateTools.detect = (_) async {
+        detectCalls++;
+        return const [];
+      };
+      await shoot(tester, 'front_bumper');
+
+      // ищет только сам экран, черновик ждёт решения исполнителя
+      expect(detectCalls, 1);
+      expect(find.text('Номер на фото'), findsOneWidget);
+      expect(store.drafts, hasLength(1));
+    });
+
+    testWidgets('распознавание упало — снимок уходит, как раньше', (
+      tester,
+    ) async {
+      PlateTools.detect = (_) async => throw Exception('ML Kit');
+      await shoot(tester, 'front_left_door');
+
+      expect(find.text('Номер на фото'), findsNothing);
+      expect(store.drafts, isEmpty);
+    });
   });
 }

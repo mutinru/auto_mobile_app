@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/photo_exif.dart';
+import '../data/plate_tools.dart';
 import '../models/inspection_panel.dart';
 import '../models/photo_slot.dart';
 import '../screens/plate_mask_screen.dart';
@@ -11,9 +13,7 @@ import '../state/inspection_store.dart';
 import '../theme/app_colors.dart';
 
 /// Снять снимок осмотра — пункта ([panelId]) или общего вида (без пункта,
-/// [slot] — ракурс). Кадр, где обычно виден номер ([expectsPlate]), сначала
-/// ложится черновиком и открывает «Скрыть номер»; остальные сразу уходят в
-/// очередь (ревью №12): видны сразу, отказ — снекбаром ([listenRejections]).
+/// [slot] — ракурс), дальше — [addInspectionPhoto].
 Future<void> captureInspectionPhoto(
   BuildContext context,
   InspectionStore store, {
@@ -23,21 +23,41 @@ Future<void> captureInspectionPhoto(
 }) async {
   final picked = await pickInspectionPhoto(context);
   if (picked == null || !context.mounted) return;
+  await addInspectionPhoto(
+    context,
+    store,
+    picked,
+    panelId: panelId,
+    slot: slot,
+    title: title,
+  );
+}
 
-  if (expectsPlate(panelId: panelId, slot: slot)) {
-    final clientId = await store.addPhotoDraft(
-      panelId,
-      picked.path,
-      slot: slot,
-      source: picked.source,
-      takenAt: picked.takenAt,
-    );
-    if (clientId == null || !context.mounted) return;
-    await openPlateCheck(context, store, clientId, title: title);
-    return;
-  }
-  unawaited(
-    panelId != null
+/// Снимок ложится черновиком: номер не проверен, на сервер он не уйдёт.
+/// Кадр, где номер обычно виден ([expectsPlate]), сразу открывает «Номер на
+/// фото». На остальных номер ищет ML Kit: нашёл — тот же экран, нет —
+/// снимок уходит в очередь (ревью №12: виден сразу, отказ — снекбаром,
+/// [listenRejections]). Пока идёт поиск, плитка снимка — «номер?»; ушёл
+/// исполнитель с экрана — черновик ждёт в «Осталось исправить» и сводке,
+/// а не уходит с номером.
+Future<void> addInspectionPhoto(
+  BuildContext context,
+  InspectionStore store,
+  ({String path, PhotoSource source, String? takenAt}) picked, {
+  String? panelId,
+  PhotoSlot? slot,
+  required String title,
+}) async {
+  final clientId = await store.addPhotoDraft(
+    panelId,
+    picked.path,
+    slot: slot,
+    source: picked.source,
+    takenAt: picked.takenAt,
+  );
+  if (clientId == null) {
+    // без очереди черновиков нет — снимок уходит напрямую
+    return panelId != null
         ? store.uploadPhoto(
             panelId,
             picked.path,
@@ -49,8 +69,49 @@ Future<void> captureInspectionPhoto(
             picked.path,
             source: picked.source,
             takenAt: picked.takenAt,
-          ),
-  );
+          );
+  }
+  if (!expectsPlate(panelId: panelId, slot: slot) &&
+      !await _plateFound(store, clientId)) {
+    return;
+  }
+  if (!context.mounted) return;
+  await openPlateCheck(context, store, clientId, title: title);
+}
+
+/// Номер на черновике [clientId]: сжатая копия (её же потом разметят и
+/// отправят) и ML Kit. Не найден — черновик уходит в отправку.
+Future<bool> _plateFound(InspectionStore store, String clientId) async {
+  final op = store.queuedPhoto(clientId);
+  if (op == null) return false;
+  String copy;
+  List<Rect> boxes;
+  try {
+    copy = await PlateTools.prepare(op.path);
+    boxes = await PlateTools.detect(copy);
+  } catch (_) {
+    // распознавание не сработало — снимок уходит, как раньше; номер можно
+    // скрыть из просмотра
+    await store.finishPlateCheck(clientId);
+    return false;
+  }
+  if (boxes.isEmpty) {
+    await store.finishPlateCheck(clientId, maskedPath: copy);
+  } else {
+    // рамки найдёт экран заново: так он скажет «Номер найден»
+    await store.setDraftCopy(clientId, copy);
+  }
+  // очередь держит свою копию файла
+  if (copy != op.path) await _deleteQuietly(copy);
+  return boxes.isNotEmpty;
+}
+
+Future<void> _deleteQuietly(String path) async {
+  try {
+    await File(path).delete();
+  } on FileSystemException {
+    // временный файл — не страшно
+  }
 }
 
 /// Снимок с камеры или из галереи. Из галереи — с датой съёмки из EXIF:

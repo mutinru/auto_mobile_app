@@ -179,7 +179,7 @@ class InspectionStore extends ChangeNotifier {
   List<AddPhotoOp> get drafts => _outbox?.drafts ?? const [];
 
   /// Что снято: «Передний бампер», «Общий вид · спереди» — для черновиков
-  /// и экрана «Скрыть номер».
+  /// и экрана «Номер на фото».
   String photoTitle({String? panelId, PhotoSlot? slot}) {
     if (panelId == null) {
       return slot == null
@@ -189,7 +189,7 @@ class InspectionStore extends ChangeNotifier {
     return _panels.where((p) => p.id == panelId).firstOrNull?.name ?? panelId;
   }
 
-  /// Неотправленный снимок по ключу — экран «Скрыть номер» берёт из него
+  /// Неотправленный снимок по ключу — экран «Номер на фото» берёт из него
   /// файл и прежние рамки.
   AddPhotoOp? queuedPhoto(String clientId) => _outbox?.queuedPhoto(clientId);
 
@@ -433,7 +433,7 @@ class InspectionStore extends ChangeNotifier {
   );
 
   /// Черновик снимка пункта или общего вида: номер ещё не проверен, на
-  /// сервер он уйдёт только после «Загрузить» ([finishPlateCheck]).
+  /// сервер он уйдёт только после «Закрасить и загрузить» ([finishPlateCheck]).
   /// Возвращает ключ снимка; без очереди (только просмотр) — null.
   Future<String?> addPhotoDraft(
     String? panelId,
@@ -454,7 +454,7 @@ class InspectionStore extends ChangeNotifier {
     );
   }
 
-  /// «Загрузить» на экране «Скрыть номер»: снимок с закрашенным номером
+  /// «Закрасить и загрузить» на экране «Номер на фото»: снимок с закрашенным номером
   /// ([maskedPath]; null — номера в кадре нет, уходит как снят) выходит из
   /// черновиков в отправку.
   Future<void> finishPlateCheck(
@@ -474,7 +474,12 @@ class InspectionStore extends ChangeNotifier {
     unawaited(outbox.flush());
   }
 
-  /// Экран «Скрыть номер» закрыли без «Загрузить»: черновик остаётся, рамки
+  /// Сжатая копия черновика ([preparedPath]) вместо снятого файла: её
+  /// размечают и отправляют без второго сжатия.
+  Future<void> setDraftCopy(String clientId, String preparedPath) async =>
+      _outbox?.updateQueuedPhoto(clientId, maskedPath: preparedPath);
+
+  /// Экран «Номер на фото» закрыли без «Закрасить и загрузить»: черновик остаётся, рамки
   /// запоминаются до следующего раза.
   Future<void> keepDraft(String clientId, List<Rect> plateBoxes) async =>
       _outbox?.updateQueuedPhoto(clientId, plateBoxes: plateBoxes);

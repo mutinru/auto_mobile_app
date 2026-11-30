@@ -10,7 +10,7 @@ import '../widgets/vin_capture.dart' show recognizeLines;
 import 'http_transport.dart';
 import 'photo_upload.dart';
 
-/// Инструменты экрана «Скрыть номер». Поля — функции, чтобы виджет-тесты
+/// Инструменты экрана «Номер на фото». Поля — функции, чтобы виджет-тесты
 /// подменяли плагины (сжатие, ML Kit), которых в тестах нет.
 abstract final class PlateTools {
   /// Сжатая копия снимка с вшитым поворотом — её размечают и закрашивают,

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 /// Снимок из очереди осмотра: ещё не на сервере — значок облака в углу.
-/// Черновик ([draft]) — номер не проверен, снимок ждёт «Загрузить»:
+/// Черновик ([draft]) — номер не проверен, снимок ждёт «Закрасить и загрузить»:
 /// пометка «номер?» вместо облака.
 class PendingPhotoTile extends StatelessWidget {
   const PendingPhotoTile({

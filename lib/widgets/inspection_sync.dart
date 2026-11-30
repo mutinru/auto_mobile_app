@@ -24,7 +24,7 @@ class InspectionSyncBanner extends StatelessWidget {
     final (IconData icon, String text)? content = switch (n) {
       0 when drafts > 0 => (
         Icons.blur_on_outlined,
-        'Проверьте номер на фото и нажмите «Загрузить» ($drafts)',
+        'Проверьте номер на фото ($drafts)',
       ),
       0 when store.isOffline => (
         Icons.cloud_off_outlined,

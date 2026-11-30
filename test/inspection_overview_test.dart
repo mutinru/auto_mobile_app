@@ -73,7 +73,7 @@ void main() {
     expect((await repo.fetchInspection()).summaryAudio, isNull);
   });
 
-  test('черновик не уходит, пока не нажали «Загрузить»', () async {
+  test('черновик не уходит, пока не нажали «Закрасить и загрузить»', () async {
     final clientId = (await store.addPhotoDraft(
       null,
       '/tmp/front.jpg',
@@ -91,7 +91,7 @@ void main() {
     expect((await server()).photos.map((p) => p.slot), [PhotoSlot.left]);
     expect(store.pendingCount, 1);
 
-    // закрыли «Скрыть номер» — рамки запомнились
+    // закрыли «Номер на фото» — рамки запомнились
     await store.keepDraft(clientId, const [Rect.fromLTRB(0.3, 0.5, 0.7, 0.6)]);
     expect(store.queuedPhoto(clientId)!.plateBoxes, hasLength(1));
     expect(store.queuedPhoto(clientId)!.draft, isTrue);

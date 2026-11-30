@@ -128,7 +128,7 @@ class InspectionOutbox extends ChangeNotifier {
   List<InspectionOp> get pending => List.unmodifiable(_ops);
   int get pendingCount => _ops.length;
 
-  /// Черновики снимков: ждут «Скрыть номер» → «Загрузить» и не уходят.
+  /// Черновики снимков: ждут «Номер на фото» → «Закрасить и загрузить» и не уходят.
   List<AddPhotoOp> get drafts =>
       _ops.whereType<AddPhotoOp>().where((op) => op.draft).toList();
 
@@ -345,7 +345,7 @@ class InspectionOutbox extends ChangeNotifier {
 
   /// Подменить неотправленный снимок: закрашенный файл ([maskedPath],
   /// уже сжат) — исходник с номером стирается с телефона; [release] —
-  /// снять пометку черновика («Загрузить»). [plateBoxes] — рамки, чтобы
+  /// снять пометку черновика («Закрасить и загрузить»). [plateBoxes] — рамки, чтобы
   /// черновик открылся с ними же. false — снимок уже уходит или ушёл.
   Future<bool> updateQueuedPhoto(
     String clientId, {
@@ -446,7 +446,7 @@ class InspectionOutbox extends ChangeNotifier {
 
     _setState(OutboxState.sending);
     while (true) {
-      // черновики (номер не проверен) ждут «Загрузить» — их обходим
+      // черновики (номер не проверен) ждут «Закрасить и загрузить» — их обходим
       final op = _ops.where((o) => !o.held).firstOrNull;
       if (op == null) break;
       _inFlight = op.id;

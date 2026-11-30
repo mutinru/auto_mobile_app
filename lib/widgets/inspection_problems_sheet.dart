@@ -100,7 +100,7 @@ class _ProblemsSheet extends StatelessWidget {
                                 panelId: d.panelId,
                                 slot: d.slot,
                               ),
-                              reason: 'проверьте номер и нажмите «Загрузить»',
+                              reason: 'проверьте номер на фото',
                               onTap: () => openPlateCheck(
                                 context,
                                 store,

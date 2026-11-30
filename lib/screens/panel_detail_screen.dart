@@ -100,8 +100,8 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
     super.dispose();
   }
 
-  /// Снять камерой или взять из галереи: бампер — черновиком через «Скрыть
-  /// номер», остальное — сразу в очередь.
+  /// Снять камерой или взять из галереи: бампер — сразу «Номер на фото»,
+  /// остальное — если на снимке найден номер, иначе в очередь.
   Future<void> _addPhoto() {
     final panel = widget.store.panelById(_panelId);
     return captureInspectionPhoto(
@@ -353,7 +353,7 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                                 Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: InkWell(
-                                    // черновик — обратно в «Скрыть номер»;
+                                    // черновик — обратно в «Номер на фото»;
                                     // остальное на весь экран, исполнитель
                                     // там же удаляет и скрывает номер
                                     onTap:

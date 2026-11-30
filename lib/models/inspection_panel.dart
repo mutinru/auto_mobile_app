@@ -32,7 +32,7 @@ class PanelPhoto {
        awaitsPlateCheck = false;
 
   /// Ещё не отправленный снимок из очереди осмотра: файл на телефоне.
-  /// [awaitsPlateCheck] — черновик: ждёт «Скрыть номер» и «Загрузить».
+  /// [awaitsPlateCheck] — черновик: ждёт «Номер на фото» и «Закрасить и загрузить».
   const PanelPhoto.pending({
     required String this.clientId,
     required String path,
@@ -62,7 +62,7 @@ class PanelPhoto {
   final PhotoSlot? slot;
 
   /// Черновик: снят, но номер ещё не проверен — на сервер не уходит, пока
-  /// исполнитель не нажмёт «Загрузить» на экране «Скрыть номер».
+  /// исполнитель не нажмёт «Закрасить и загрузить» на экране «Номер на фото».
   final bool awaitsPlateCheck;
 
   /// С камеры или из галереи.

@@ -331,7 +331,7 @@ class _InspectionOverviewScreenState extends State<InspectionOverviewScreen> {
 }
 
 /// «Общий вид · 2 из 8» — фото машины целиком (ракурсы и дополнительные).
-/// Черновик с непроверенным номером — пометка: отчёт без «Загрузить» не
+/// Черновик с непроверенным номером — пометка: отчёт без «Закрасить и загрузить» не
 /// отправить.
 class _OverviewRow extends StatelessWidget {
   const _OverviewRow({required this.store, required this.onTap});
