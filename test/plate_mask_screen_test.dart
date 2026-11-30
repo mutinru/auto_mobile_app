@@ -133,6 +133,27 @@ void main() {
     expect(tester.getTopLeft(box).dy - before.dy, closeTo(30, 0.5));
   });
 
+  testWidgets('уголок тянется пальцем и снаружи рамки', (tester) async {
+    final clientId = await draft();
+    await open(tester, clientId);
+
+    final box = find.byKey(const ValueKey('plate-box-0'));
+    // палец — за углом рамки, на внешней части кружка
+    final gesture = await tester.startGesture(
+      tester.getBottomRight(box) + const Offset(14, 14),
+    );
+    // за порог начала перетаскивания
+    await gesture.moveBy(const Offset(40, 0));
+    await tester.pump();
+    final started = tester.getSize(box);
+    await gesture.moveBy(const Offset(30, 20));
+    await tester.pump();
+    await gesture.up();
+
+    expect(tester.getSize(box).width - started.width, closeTo(30, 0.5));
+    expect(tester.getSize(box).height - started.height, closeTo(20, 0.5));
+  });
+
   testWidgets('«Номера в кадре нет» не отправляет и отменяется', (
     tester,
   ) async {

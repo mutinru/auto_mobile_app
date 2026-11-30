@@ -315,7 +315,9 @@ class _PlateMaskScreenState extends State<PlateMaskScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
+          // снизу — воздух до разделителя нижней кнопки: без него пилюли
+          // сливались с ней
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 18),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -394,6 +396,9 @@ class _Canvas extends StatelessWidget {
 
   static const _minSide = 0.04;
 
+  /// Поле касания уголка — палец, а не 22 точки кружка.
+  static const _handleHit = 48.0;
+
   Rect _clamp(Rect r) {
     final w = r.width.clamp(_minSide, 1.0);
     final h = r.height.clamp(_minSide, 1.0);
@@ -407,6 +412,8 @@ class _Canvas extends StatelessWidget {
     return GestureDetector(
       onTap: () => onSelect(null),
       child: Stack(
+        // уголок рамки у края снимка не обрезается
+        clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: ClipRRect(
@@ -414,7 +421,7 @@ class _Canvas extends StatelessWidget {
               child: Image.file(File(path), fit: BoxFit.fill),
             ),
           ),
-          for (final (i, box) in boxes.indexed)
+          for (final (i, box) in boxes.indexed) ...[
             Positioned(
               left: box.left * area.width,
               top: box.top * area.height,
@@ -432,53 +439,55 @@ class _Canvas extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          // так снимок и уйдёт: номер не виден
-                          color: context.colors.bg0,
-                          border: Border.all(
-                            color: context.colors.statusProgress,
-                            width: i == selected ? 2.5 : 1.5,
-                          ),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    // так снимок и уйдёт: номер не виден
+                    color: context.colors.bg0,
+                    border: Border.all(
+                      color: context.colors.statusProgress,
+                      width: i == selected ? 2.5 : 1.5,
                     ),
-                    Positioned(
-                      right: -11,
-                      bottom: -11,
-                      child: GestureDetector(
-                        key: ValueKey('plate-resize-$i'),
-                        onPanStart: (_) => onSelect(i),
-                        onPanUpdate: (d) => onChanged(
-                          i,
-                          (current) => _clamp(
-                            Rect.fromLTRB(
-                              current.left,
-                              current.top,
-                              current.right + d.delta.dx / area.width,
-                              current.bottom + d.delta.dy / area.height,
-                            ),
-                          ),
-                        ),
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: context.colors.statusProgress,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
             ),
+            // уголок — отдельно от рамки и с полем касания вокруг угла:
+            // внутри рамки ловилась только его внутренняя четверть (касание
+            // за границей виджета Flutter не доставляет)
+            Positioned(
+              left: box.right * area.width - _handleHit / 2,
+              top: box.bottom * area.height - _handleHit / 2,
+              width: _handleHit,
+              height: _handleHit,
+              child: GestureDetector(
+                key: ValueKey('plate-resize-$i'),
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (_) => onSelect(i),
+                onPanUpdate: (d) => onChanged(
+                  i,
+                  (current) => _clamp(
+                    Rect.fromLTRB(
+                      current.left,
+                      current.top,
+                      current.right + d.delta.dx / area.width,
+                      current.bottom + d.delta.dy / area.height,
+                    ),
+                  ),
+                ),
+                child: Center(
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: context.colors.statusProgress,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
