@@ -13,6 +13,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/audio_note.dart';
 import '../widgets/inspection_sync.dart';
+import '../widgets/not_checked_sheet.dart';
 import '../widgets/photo_source_badge.dart';
 import '../widgets/photo_viewer.dart';
 import '../widgets/status_dot.dart';
@@ -71,7 +72,7 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
   Future<void> _pointAtProblem() async {
     if (!mounted) return;
     final panel = widget.store.panelById(_panelId);
-    final key = panel.condition == null
+    final key = panel.condition == null && !panel.isNotChecked
         ? _conditionKey
         : panel.needsDefect
         ? _defectKey
@@ -167,6 +168,24 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
   Future<void> _mutate(Future<void> Function() action) async =>
       unawaited(action());
 
+  /// «Не проверено» с причиной — тест-драйв, которого не было.
+  Future<void> _markNotChecked(InspectionPanel panel) async {
+    final choice = await showNotCheckedSheet(
+      context,
+      panelName: panel.name,
+      reason: panel.notCheckedReason,
+      comment: panel.notCheckedComment,
+    );
+    if (choice == null || !mounted) return;
+    await _mutate(
+      () => widget.store.markNotChecked(
+        _panelId,
+        choice.reason,
+        choice.comment,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -244,7 +263,9 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                     children: [
                       _SectionTitle('Состояние'),
-                      if (fixing && panel.condition == null)
+                      if (fixing &&
+                          panel.condition == null &&
+                          !panel.isNotChecked)
                         _Requirement(
                           'Выберите состояние',
                           key: _conditionKey,
@@ -271,6 +292,16 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                             ),
                         ],
                       ),
+                      // поездки могло не быть — вместо оценки причина
+                      if (panel.skippable) ...[
+                        const SizedBox(height: 8),
+                        _NotCheckedTile(
+                          panel: panel,
+                          onTap: store.readOnly
+                              ? null
+                              : () => _markNotChecked(panel),
+                        ),
+                      ],
                       const SizedBox(height: 22),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -293,24 +324,32 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                           highlight: _highlight,
                         ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final d in store.defectLabelsFor(panel))
-                            _DefectChip(
-                              label: d,
-                              on: panel.defects.contains(d),
-                              onTap: store.readOnly
-                                  ? null
-                                  : () => _mutate(
-                                      () => store.toggleDefect(_panelId, d),
-                                    ),
-                            ),
-                        ],
-                      ),
+                      // сервер не примет дефект на непроверенный пункт
+                      if (panel.isNotChecked)
+                        const _Note(
+                          'Пункт не проверен — дефекты не отмечаются. '
+                          'Поставьте оценку, если проверка всё-таки была.',
+                        )
+                      else
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final d in store.defectLabelsFor(panel))
+                              _DefectChip(
+                                label: d,
+                                on: panel.defects.contains(d),
+                                onTap: store.readOnly
+                                    ? null
+                                    : () => _mutate(
+                                        () => store.toggleDefect(_panelId, d),
+                                      ),
+                              ),
+                          ],
+                        ),
                       // «Документы» не снимают: в ПТС и СТС персональные
-                      // данные владельцев — блока фото нет, только подсказка
+                      // данные владельцев; у тест-драйва снимать нечего —
+                      // блока фото нет, только подсказка
                       if (panel.photosAllowed) ...[
                         const SizedBox(height: 22),
                         Row(
@@ -422,12 +461,9 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                             ],
                           ),
                         ),
-                      ] else if (!store.readOnly) ...[
+                      ] else if (!store.readOnly && !panel.isNotChecked) ...[
                         const SizedBox(height: 22),
-                        const _Note(
-                          'Документы не фотографируйте: в них персональные '
-                          'данные владельцев. Отметьте найденное в дефектах.',
-                        ),
+                        _Note(_noPhotoNote(panel)),
                       ],
                       const SizedBox(height: 22),
                       _SectionTitle('Голосовая заметка'),
@@ -479,6 +515,82 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Подсказка пункта без фото (`max_photos = 0`).
+String _noPhotoNote(InspectionPanel panel) => switch (panel.id) {
+  'documents' =>
+    'Документы не фотографируйте: в них персональные '
+        'данные владельцев. Отметьте найденное в дефектах.',
+  'test_drive' =>
+    'Впечатления от поездки — коробка, подвеска, руль, тормоза — '
+        'надиктуйте голосовой заметкой, найденное отметьте в дефектах.',
+  _ => 'Этот пункт не фотографируют — отметьте найденное в дефектах.',
+};
+
+/// «Не проверено» под оценками: кнопка, а когда отмечено — причина.
+class _NotCheckedTile extends StatelessWidget {
+  const _NotCheckedTile({required this.panel, required this.onTap});
+
+  final InspectionPanel panel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = panel.isNotChecked;
+    return InkWell(
+      key: const ValueKey('not-checked-tile'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected
+              ? context.colors.text3.withValues(alpha: 0.12)
+              : context.colors.bg1,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: selected ? context.colors.text3 : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            StatusDot(color: PanelStatus.notChecked.color(context.colors)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Не проверено',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: context.colors.text1,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    panel.notCheckedLabel ??
+                        'Поездки не было — укажите причину',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.colors.text2,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (onTap != null)
+              Icon(Icons.chevron_right, size: 16, color: context.colors.text3),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -575,7 +687,9 @@ class _FixBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final todo = panel.condition == null
+    final todo = panel.isNotChecked
+        ? const <String>[]
+        : panel.condition == null
         ? ['выберите состояние']
         : [
             if (panel.needsDefect) 'отметьте дефект',

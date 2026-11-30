@@ -1,7 +1,7 @@
 import '../models/car.dart';
 import '../models/defect_def.dart';
 import '../models/inspection_panel.dart';
-
+import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 import '../models/panel_status.dart';
 import 'inspection_repository.dart';
@@ -66,12 +66,40 @@ const _mockDefects = [
     label: 'Нет оригинала ПТС или СТС',
     panelCodes: {'documents'},
   ),
+  DefectDef(id: 27, label: 'Износ не по пробегу', panelCodes: {'interior'}),
+  DefectDef(id: 28, label: 'Прожоги или порезы', panelCodes: {'interior'}),
+  DefectDef(id: 29, label: 'Следы затопления', panelCodes: {'interior'}),
+  DefectDef(id: 30, label: 'Посторонний запах', panelCodes: {'interior'}),
+  DefectDef(
+    id: 31,
+    label: 'Ошибки на приборной панели',
+    panelCodes: {'interior'},
+  ),
+  DefectDef(id: 32, label: 'Не работает климат', panelCodes: {'interior'}),
+  DefectDef(id: 33, label: 'Не работает электрика', panelCodes: {'interior'}),
+  DefectDef(id: 34, label: 'Толчки или рывки КПП', panelCodes: {'test_drive'}),
+  DefectDef(id: 35, label: 'Пробуксовка', panelCodes: {'test_drive'}),
+  DefectDef(
+    id: 36,
+    label: 'Шум или вой трансмиссии',
+    panelCodes: {'test_drive'},
+  ),
+  DefectDef(id: 37, label: 'Стуки подвески', panelCodes: {'test_drive'}),
+  DefectDef(id: 38, label: 'Люфт руля', panelCodes: {'test_drive'}),
+  DefectDef(id: 39, label: 'Уводит в сторону', panelCodes: {'test_drive'}),
+  DefectDef(id: 40, label: 'Вибрация на скорости', panelCodes: {'test_drive'}),
+  DefectDef(
+    id: 41,
+    label: 'Тормоза бьют или скрипят',
+    panelCodes: {'test_drive'},
+  ),
 ];
 
 /// Повторяет ровно тот датасет, что зашит в HTML-макете
 /// (design/app_auto_podbor.html) и в DemoInspectionSeeder на бекенде:
-/// 8 done, 3 in-progress, 1 defect, 5 none — итого 12/17 оценено
-/// (точки боковых кнопок: двигатель и окна готовы, пороги в работе).
+/// 8 done, 3 in-progress, 1 defect, 7 none — итого 12/19 оценено
+/// (точки боковых кнопок: двигатель и окна готовы, пороги в работе;
+/// тест-драйв и салон, добавленные позже макета, не начаты).
 ///
 /// Хранит панели в памяти (не пересоздаёт на каждый fetch), чтобы
 /// поведение мутаций (updateCondition/setDefect) было таким же,
@@ -97,8 +125,13 @@ class MockInspectionRepository implements InspectionRepository {
 
   /// Мок сам считает поле missing — повтор InspectionPanel::missing() с
   /// бекенда: «Удовлетв.» — фото, «К ремонту» — фото и дефект. Фото не
-  /// требуется у пункта, который снимать нельзя («Документы»).
+  /// требуется у пункта, который снимать нельзя («Документы», «Тест-драйв»);
+  /// «не проверено» ничего не требует.
   static InspectionPanel _withMissing(InspectionPanel p) {
+    if (p.isNotChecked) {
+      p.missing = {};
+      return p;
+    }
     final c = p.condition;
     p.missing = {
       if (c == null) InspectionPanel.missingCondition,
@@ -119,6 +152,7 @@ class MockInspectionRepository implements InspectionRepository {
     zone: p.zone,
     kind: p.kind,
     maxPhotos: p.maxPhotos,
+    skippable: p.skippable,
     status: PanelStatus.none,
   );
 
@@ -147,6 +181,25 @@ class MockInspectionRepository implements InspectionRepository {
   ) async {
     final panel = _loadedPanels.firstWhere((p) => p.id == panelId);
     panel.applyCondition(condition);
+    return _withMissing(panel);
+  }
+
+  @override
+  Future<InspectionPanel> markNotChecked(
+    String panelId,
+    NotCheckedReason reason,
+    String? comment,
+  ) async {
+    final panel = _loadedPanels.firstWhere((p) => p.id == panelId);
+    // как сервер: пропустить можно только разрешённый пункт, «Другое» — с пояснением
+    if (!panel.skippable) {
+      throw StateError('Этот пункт нельзя отметить как не проверенный.');
+    }
+    final text = comment?.trim();
+    if (reason.requiresComment && (text == null || text.isEmpty)) {
+      throw StateError('Укажите, почему пункт не проверен.');
+    }
+    panel.applyNotChecked(reason, text == null || text.isEmpty ? null : text);
     return _withMissing(panel);
   }
 
@@ -259,12 +312,29 @@ class MockInspectionRepository implements InspectionRepository {
       status: PanelStatus.done,
     ),
     InspectionPanel(
+      id: 'test_drive',
+      name: 'Тест-драйв',
+      zone: 'Дополнительно',
+      kind: 'extra',
+      maxPhotos: 0,
+      skippable: true,
+      status: PanelStatus.none,
+    ),
+    InspectionPanel(
       id: 'sills',
       name: 'Пороги',
       zone: 'Дополнительно',
       kind: 'extra',
       condition: PanelCondition.satisfactory,
       status: PanelStatus.inProgress,
+    ),
+    InspectionPanel(
+      id: 'interior',
+      name: 'Салон',
+      zone: 'Дополнительно',
+      kind: 'extra',
+      maxPhotos: 8,
+      status: PanelStatus.none,
     ),
     InspectionPanel(
       id: 'windows',

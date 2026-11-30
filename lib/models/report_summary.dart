@@ -6,6 +6,7 @@ class ReportSummary {
     required this.panelsInspected,
     required this.defectsCount,
     required this.photosCount,
+    this.panelsNotChecked = 0,
   });
 
   final int panelsTotal;
@@ -13,11 +14,16 @@ class ReportSummary {
   final int defectsCount;
   final int photosCount;
 
+  /// Из осмотренных — отмечены «не проверено» (тест-драйв не состоялся).
+  /// Не оценка состояния, поэтому видно и до оплаты.
+  final int panelsNotChecked;
+
   factory ReportSummary.fromJson(Map<String, dynamic> json) => ReportSummary(
     panelsTotal: json['panels_total'] as int? ?? 0,
     panelsInspected: json['panels_inspected'] as int? ?? 0,
     defectsCount: json['defects_count'] as int? ?? 0,
     photosCount: json['photos_count'] as int? ?? 0,
+    panelsNotChecked: json['panels_not_checked'] as int? ?? 0,
   );
 }
 

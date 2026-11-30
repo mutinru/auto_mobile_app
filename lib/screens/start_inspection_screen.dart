@@ -269,7 +269,7 @@ class _StartInspectionScreenState extends State<StartInspectionScreen> {
                   const SizedBox(height: 22),
                   const SectionHead('Тип осмотра'),
                   // Пока доступен только полный: бекенд при любом типе создаёт
-                  // одни и те же 17 пунктов. Остальные чипы видны, но не
+                  // одни и те же 19 пунктов. Остальные чипы видны, но не
                   // выбираются — до настоящей реализации.
                   Wrap(
                     spacing: 6,

@@ -161,7 +161,8 @@ class ReportSummaryBox extends StatelessWidget {
                   'Осмотрено ${s.panelsInspected} из ${s.panelsTotal} '
                   '${plural(s.panelsTotal, 'пункта', 'пунктов', 'пунктов')} · '
                   '${counted(s.defectsCount, 'дефект', 'дефекта', 'дефектов')} · '
-                  '${s.photosCount} фото',
+                  '${s.photosCount} фото'
+                  '${s.panelsNotChecked > 0 ? ' · не проверено ${s.panelsNotChecked}' : ''}',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,

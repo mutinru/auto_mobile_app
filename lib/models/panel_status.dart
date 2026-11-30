@@ -5,9 +5,9 @@ import '../theme/app_colors.dart';
 /// Статус детали кузова на схеме. Совпадает с классами
 /// .panel.none/.progress/.done/.defect в HTML-макете.
 ///
-/// На бекенде будет отдельным полем ответа API (см. PanelCondition —
-/// status выводится из condition, не хранится отдельно).
-enum PanelStatus { none, inProgress, done, defect }
+/// Совпадает с App\Enums\PanelStatus на бекенде: status выводится из
+/// condition (см. PanelCondition) или отметки «не проверено», не хранится.
+enum PanelStatus { none, inProgress, done, defect, notChecked }
 
 extension PanelStatusX on PanelStatus {
   Color color(AppColors c) => switch (this) {
@@ -15,6 +15,8 @@ extension PanelStatusX on PanelStatus {
     PanelStatus.inProgress => c.statusProgress,
     PanelStatus.done => c.statusDone,
     PanelStatus.defect => c.statusDefect,
+    // приглушённый, но отличимый от «не начато»: пункт закрыт без оценки
+    PanelStatus.notChecked => c.text3,
   };
 
   String get label => switch (this) {
@@ -22,6 +24,7 @@ extension PanelStatusX on PanelStatus {
     PanelStatus.inProgress => 'В работе',
     PanelStatus.done => 'Готово',
     PanelStatus.defect => 'Дефект',
+    PanelStatus.notChecked => 'Не проверено',
   };
 }
 
@@ -31,5 +34,6 @@ PanelStatus panelStatusFromApi(String value) => switch (value) {
   'in_progress' => PanelStatus.inProgress,
   'done' => PanelStatus.done,
   'defect' => PanelStatus.defect,
+  'not_checked' => PanelStatus.notChecked,
   _ => PanelStatus.none,
 };

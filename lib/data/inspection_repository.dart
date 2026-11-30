@@ -1,6 +1,7 @@
 import '../models/car.dart';
 import '../models/defect_def.dart';
 import '../models/inspection_panel.dart';
+import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 
 /// [offline] — сети нет, осмотр взят из копии на телефоне
@@ -24,6 +25,15 @@ abstract class InspectionRepository {
   Future<InspectionPanel> updateCondition(
     String panelId,
     PanelCondition condition,
+  );
+
+  /// «Не проверено» вместо оценки — только пункт со `skippable`
+  /// (тест-драйв). Снимает оценку и дефекты; оценка снимает отметку.
+  /// [comment] обязателен при [NotCheckedReason.other] (иначе 422).
+  Future<InspectionPanel> markNotChecked(
+    String panelId,
+    NotCheckedReason reason,
+    String? comment,
   );
 
   /// Поставить ([on]) или снять дефект — явным состоянием, а не

@@ -243,7 +243,9 @@ class ReportDefectItem extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       panel.defects.isEmpty
-                          ? (panel.condition?.label ?? 'Требует внимания')
+                          ? (panel.condition?.label ??
+                                panel.notCheckedLabel ??
+                                'Требует внимания')
                           : panel.defects.join(', '),
                       style: TextStyle(
                         fontSize: 11.5,

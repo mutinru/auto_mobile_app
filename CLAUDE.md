@@ -55,7 +55,9 @@ $ADB -s emulator-5554 exec-out screencap -p > shot.png
 ## Инварианты — сломать легко, заметить трудно
 
 1. **Статус детали вычисляется, а не хранится.** Правда — только
-   `InspectionPanel.condition` (A/B/C/D), `PanelStatus` выводится из неё
+   `InspectionPanel.condition` (A/B/C/D) или отметка «не проверено»
+   (`notCheckedReason`, только у `skippable` — тест-драйв; они
+   взаимоисключающие, отметка снимает дефекты), `PanelStatus` выводится из них
    (`lib/models/panel_condition.dart`, `panel_status.dart`). Подтверждённую
    деталь даёт только сервер: ответ мутации — деталь целиком, стор подменяет
    её. Единственный локальный расчёт статуса и `missing` — `applyPending`
@@ -71,8 +73,8 @@ $ADB -s emulator-5554 exec-out screencap -p > shot.png
    == null значит «этому зрителю не положено» (не заказчик) — не подставляй 0.
 4. **Энамы Dart и PHP — ручные зеркала.** Пара живёт в репозитории бекенда
    (`CodeChannel` ↔ `App\Sms\CodeChannel`, остальные ↔ `App\Enums\*`, в том
-   числе `ConversationType` и `ChatRole` чата, `NotificationType` ленты и
-   `VinKind`; `PushProvider` ↔ `App\Push\PushProvider`).
+   числе `ConversationType` и `ChatRole` чата, `NotificationType` ленты,
+   `VinKind`, `PanelStatus` (с `notChecked`) и `NotCheckedReason`; `PushProvider` ↔ `App\Push\PushProvider`).
    Меняя энам здесь, скажи пользователю: парная правка сама себя не сделает.
    Так же зеркалится лимит фото на деталь: `InspectionPanel.maxPhotos` ↔
    `Photo::MAX_PER_PANEL`, срок осмотра `maxInspectionDaysAhead` ↔

@@ -170,7 +170,7 @@ void main() {
     );
     await tester.tap(find.text('Экспресс'));
     await tester.pump();
-    final full = tester.widget<Text>(find.text('Полный · 17 пунктов'));
+    final full = tester.widget<Text>(find.text('Полный · 19 пунктов'));
     final express = tester.widget<Text>(find.text('Экспресс'));
     expect(full.style!.color, isNot(express.style!.color));
   });

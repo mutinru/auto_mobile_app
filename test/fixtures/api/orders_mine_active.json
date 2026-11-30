@@ -132,8 +132,9 @@
                     "bank": null
                 },
                 "report_summary": {
-                    "panels_total": 17,
-                    "panels_inspected": 17,
+                    "panels_total": 19,
+                    "panels_inspected": 19,
+                    "panels_not_checked": 0,
                     "defects_count": 1,
                     "photos_count": 1
                 },

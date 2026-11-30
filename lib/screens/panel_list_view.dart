@@ -44,6 +44,10 @@ class PanelListView extends StatelessWidget {
     ),
     ('Не начато', panels.where((p) => p.status == PanelStatus.none).toList()),
     ('Готово', panels.where((p) => p.status == PanelStatus.done).toList()),
+    (
+      'Не проверено',
+      panels.where((p) => p.status == PanelStatus.notChecked).toList(),
+    ),
   ];
 
   List<(String, List<InspectionPanel>)> _byCondition() {
@@ -53,7 +57,11 @@ class PanelListView extends StatelessWidget {
       ('К ремонту', having({PanelCondition.needsRepair})),
       ('Есть замечания', having({PanelCondition.satisfactory})),
       ('В порядке', having({PanelCondition.excellent, PanelCondition.good})),
-      ('Не оценено', having({null})),
+      ('Не проверено', panels.where((p) => p.isNotChecked).toList()),
+      (
+        'Не оценено',
+        panels.where((p) => p.condition == null && !p.isNotChecked).toList(),
+      ),
     ];
   }
 
@@ -207,6 +215,11 @@ class _Trailing extends StatelessWidget {
           ),
         ),
       );
+    }
+
+    // причины тут не уместить — она на экране пункта и в отчёте
+    if (panel.isNotChecked) {
+      return Text('не проверено', style: context.text.sectionExtra);
     }
 
     if (panel.photoCount > 0) {

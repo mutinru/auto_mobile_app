@@ -6,6 +6,7 @@ import '../data/inspection_repository.dart';
 import '../models/car.dart';
 import '../models/defect_def.dart';
 import '../models/inspection_panel.dart';
+import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 import '../models/panel_status.dart';
 import '../widgets/api_error.dart';
@@ -277,6 +278,16 @@ class InspectionStore extends ChangeNotifier {
         (o) => o.setCondition(panelId, condition),
         () => _repository.updateCondition(panelId, condition),
       );
+
+  /// «Не проверено» вместо оценки (тест-драйв не состоялся).
+  Future<void> markNotChecked(
+    String panelId,
+    NotCheckedReason reason,
+    String? comment,
+  ) => _queue(
+    (o) => o.setNotChecked(panelId, reason, comment),
+    () => _repository.markNotChecked(panelId, reason, comment),
+  );
 
   /// Нажатие по дефекту на экране. Желаемое состояние — от того, что видел
   /// пользователь, на сервер уходит явное «поставить/снять» (setDefect):

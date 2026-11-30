@@ -331,7 +331,12 @@ class _PanelReportSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (condition != null)
+                if (panel.isNotChecked)
+                  Text(
+                    'Не проверено',
+                    style: TextStyle(fontSize: 12, color: context.colors.text2),
+                  )
+                else if (condition != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
@@ -359,48 +364,62 @@ class _PanelReportSheet extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 20),
-            const SectionHead('Дефекты'),
-            if (panel.defects.isEmpty)
+            // «не проверено» — причина вместо дефектов: их на таком пункте нет
+            if (panel.isNotChecked) ...[
+              const SizedBox(height: 14),
               Text(
-                'Дефектов нет',
-                style: TextStyle(fontSize: 12.5, color: context.colors.text2),
-              )
-            else
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final d in panel.defects)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.colors.statusDefect.withValues(
-                          alpha: 0.10,
+                'Причина: ${panel.notCheckedLabel}',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: context.colors.text1,
+                  height: 1.4,
+                ),
+              ),
+            ],
+            if (!panel.isNotChecked) ...[
+              const SizedBox(height: 20),
+              const SectionHead('Дефекты'),
+              if (panel.defects.isEmpty)
+                Text(
+                  'Дефектов нет',
+                  style: TextStyle(fontSize: 12.5, color: context.colors.text2),
+                )
+              else
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final d in panel.defects)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 7,
                         ),
-                        border: Border.all(
+                        decoration: BoxDecoration(
                           color: context.colors.statusDefect.withValues(
-                            alpha: 0.45,
+                            alpha: 0.10,
+                          ),
+                          border: Border.all(
+                            color: context.colors.statusDefect.withValues(
+                              alpha: 0.45,
+                            ),
+                          ),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          d,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: context.colors.text1,
                           ),
                         ),
-                        borderRadius: BorderRadius.circular(9),
                       ),
-                      child: Text(
-                        d,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: context.colors.text1,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+            ],
 
-            // «Документы» не снимают (ПДн владельцев) — раздела фото нет
+            // «Документы» и тест-драйв не снимают — раздела фото нет
             if (panel.photosAllowed) ...[
               const SizedBox(height: 20),
               SectionHead('Фото', extra: '${panel.photos.length}'),

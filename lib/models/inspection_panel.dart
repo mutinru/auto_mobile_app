@@ -1,4 +1,5 @@
 import '../config/api_config.dart';
+import 'not_checked_reason.dart';
 import 'panel_condition.dart';
 import 'panel_status.dart';
 
@@ -72,12 +73,12 @@ class PanelPhoto {
 }
 
 /// Пункт осмотра: деталь кузова на схеме или пункт вне её
-/// (двигатель, пороги, окна, документы) — см. [isExtra].
+/// (двигатель, тест-драйв, пороги, салон, окна, документы) — см. [isExtra].
 ///
 /// Поля зеркалят InspectionPanelResource на бекенде
 /// (app/Http/Resources/InspectionPanelResource.php):
-/// id, name, zone, kind, status, condition, defects, photoCount, maxPhotos,
-/// missing, audio*.
+/// id, name, zone, kind, status, condition, skippable, notChecked*,
+/// defects, photoCount, maxPhotos, missing, audio*.
 class InspectionPanel {
   /// Лимит фото детали кузова — для мока и тестов; с сервера лимит приходит
   /// у каждого пункта полем `max_photos` ([maxPhotos]).
@@ -90,6 +91,9 @@ class InspectionPanel {
     this.kind = 'body',
     required this.status,
     this.condition,
+    this.skippable = false,
+    this.notCheckedReason,
+    this.notCheckedComment,
     Set<String>? defects,
     this.photoCount = 0,
     this.maxPhotos = defaultMaxPhotos,
@@ -114,12 +118,37 @@ class InspectionPanel {
 
   PanelStatus status;
   PanelCondition? condition;
+
+  /// Можно ли вместо оценки отметить «не проверено» — только тест-драйв
+  /// (поездки могло не быть: продавец отказал, машина не на ходу).
+  final bool skippable;
+
+  /// «Не проверено» вместо оценки: причина и пояснение (обязательно при
+  /// «Другое»). Взаимоисключающе с [condition] — правило сервера
+  /// (InspectionPanel::setCondition()/markNotChecked()).
+  NotCheckedReason? notCheckedReason;
+  String? notCheckedComment;
+
+  bool get isNotChecked => notCheckedReason != null;
+
+  /// «Продавец отказал» или «Другое: ливень» — для отчёта и списков.
+  String? get notCheckedLabel {
+    final reason = notCheckedReason;
+    if (reason == null) return null;
+    final comment = notCheckedComment;
+    if (comment == null || comment.isEmpty) return reason.label;
+    return reason == NotCheckedReason.other
+        ? comment
+        : '${reason.label}: $comment';
+  }
+
   final Set<String> defects;
   int photoCount;
 
   /// Сколько фото можно на пункт (сверх — 422). 0 — снимать нельзя:
-  /// «Документы», в ПТС и СТС персональные данные владельцев. Такой пункт
-  /// фото не требует, блока фото у него нет ([photosAllowed]).
+  /// «Документы» (в ПТС и СТС персональные данные владельцев) и
+  /// «Тест-драйв» (снимать нечего). Такой пункт фото не требует, блока фото
+  /// у него нет ([photosAllowed]).
   final int maxPhotos;
 
   bool get photosAllowed => maxPhotos > 0;
@@ -154,6 +183,9 @@ class InspectionPanel {
     kind: kind,
     status: status,
     condition: condition,
+    skippable: skippable,
+    notCheckedReason: notCheckedReason,
+    notCheckedComment: notCheckedComment,
     defects: {...defects},
     photoCount: photoCount,
     maxPhotos: maxPhotos,
@@ -172,6 +204,7 @@ class InspectionPanel {
   /// Чего не хватает, коротко — для списка, шторки «Осталось исправить» и
   /// сводки. null — пункт готов к отчёту.
   String? get missingLabel {
+    if (isNotChecked) return null;
     if (condition == null) return 'не выбрано состояние';
     return switch ((needsPhoto, needsDefect)) {
       (true, true) => 'нужны фото и дефект',
@@ -181,9 +214,22 @@ class InspectionPanel {
     };
   }
 
+  /// Оценка снимает «не проверено» — поездка всё-таки была.
   void applyCondition(PanelCondition condition) {
     this.condition = condition;
+    notCheckedReason = null;
+    notCheckedComment = null;
     status = condition.impliedStatus;
+  }
+
+  /// «Не проверено» снимает оценку и дефекты, как сервер
+  /// (InspectionPanel::markNotChecked()).
+  void applyNotChecked(NotCheckedReason reason, String? comment) {
+    condition = null;
+    defects.clear();
+    notCheckedReason = reason;
+    notCheckedComment = comment;
+    status = PanelStatus.notChecked;
   }
 
   /// Поставить или снять дефект (мок-репозиторий, как PUT/DELETE сервера):
@@ -205,6 +251,11 @@ class InspectionPanel {
       kind: json['kind'] as String? ?? 'body',
       status: panelStatusFromApi(json['status'] as String),
       condition: panelConditionFromApi(json['condition'] as String?),
+      skippable: json['skippable'] as bool? ?? false,
+      notCheckedReason: NotCheckedReason.fromApi(
+        json['not_checked_reason'] as String?,
+      ),
+      notCheckedComment: json['not_checked_comment'] as String?,
       defects: {
         for (final d in (json['defects'] as List))
           (d as Map<String, dynamic>)['label'] as String,

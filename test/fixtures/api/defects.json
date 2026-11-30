@@ -210,55 +210,160 @@
             },
             {
                 "id": 19,
+                "label": "Износ не по пробегу",
+                "panels": [
+                    "interior"
+                ]
+            },
+            {
+                "id": 20,
+                "label": "Прожоги или порезы",
+                "panels": [
+                    "interior"
+                ]
+            },
+            {
+                "id": 21,
+                "label": "Следы затопления",
+                "panels": [
+                    "interior"
+                ]
+            },
+            {
+                "id": 22,
+                "label": "Посторонний запах",
+                "panels": [
+                    "interior"
+                ]
+            },
+            {
+                "id": 23,
+                "label": "Ошибки на приборной панели",
+                "panels": [
+                    "interior"
+                ]
+            },
+            {
+                "id": 24,
+                "label": "Не работает климат",
+                "panels": [
+                    "interior"
+                ]
+            },
+            {
+                "id": 25,
+                "label": "Не работает электрика",
+                "panels": [
+                    "interior"
+                ]
+            },
+            {
+                "id": 26,
+                "label": "Толчки или рывки КПП",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 27,
+                "label": "Пробуксовка",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 28,
+                "label": "Шум или вой трансмиссии",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 29,
+                "label": "Стуки подвески",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 30,
+                "label": "Люфт руля",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 31,
+                "label": "Уводит в сторону",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 32,
+                "label": "Вибрация на скорости",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 33,
+                "label": "Тормоза бьют или скрипят",
+                "panels": [
+                    "test_drive"
+                ]
+            },
+            {
+                "id": 34,
                 "label": "VIN не совпадает",
                 "panels": [
                     "documents"
                 ]
             },
             {
-                "id": 20,
+                "id": 35,
                 "label": "Дубликат ПТС",
                 "panels": [
                     "documents"
                 ]
             },
             {
-                "id": 21,
+                "id": 36,
                 "label": "Залог или ограничения",
                 "panels": [
                     "documents"
                 ]
             },
             {
-                "id": 22,
+                "id": 37,
                 "label": "Много владельцев",
                 "panels": [
                     "documents"
                 ]
             },
             {
-                "id": 23,
+                "id": 38,
                 "label": "Пробег не сходится",
                 "panels": [
                     "documents"
                 ]
             },
             {
-                "id": 24,
+                "id": 39,
                 "label": "Продавец не собственник",
                 "panels": [
                     "documents"
                 ]
             },
             {
-                "id": 25,
+                "id": 40,
                 "label": "Данные не совпадают с авто",
                 "panels": [
                     "documents"
                 ]
             },
             {
-                "id": 26,
+                "id": 41,
                 "label": "Нет оригинала ПТС или СТС",
                 "panels": [
                     "documents"

@@ -74,7 +74,13 @@ class ProgressSummary extends StatelessWidget {
             spacing: 12,
             runSpacing: 6,
             children: [
-              for (final status in PanelStatus.values)
+              // «Не проверено» — только когда такой пункт есть: у большинства
+              // осмотров тест-драйв был, лишняя метка легенды путала бы
+              for (final status in PanelStatus.values.where(
+                (s) =>
+                    s != PanelStatus.notChecked ||
+                    panels.any((p) => p.status == PanelStatus.notChecked),
+              ))
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

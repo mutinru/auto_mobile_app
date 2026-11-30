@@ -2,6 +2,7 @@ import '../models/car.dart';
 import '../widgets/api_error.dart';
 import '../models/defect_def.dart';
 import '../models/inspection_panel.dart';
+import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 import 'package:http/http.dart' as http;
 
@@ -93,6 +94,19 @@ class ApiInspectionRepository implements InspectionRepository {
     final json = await _client.patch(
       '/inspections/$inspectionId/panels/$panelId',
       {'condition': condition.apiValue},
+    );
+    return _panel(json);
+  }
+
+  @override
+  Future<InspectionPanel> markNotChecked(
+    String panelId,
+    NotCheckedReason reason,
+    String? comment,
+  ) async {
+    final json = await _client.patch(
+      '/inspections/$inspectionId/panels/$panelId',
+      {'not_checked_reason': reason.apiValue, 'not_checked_comment': ?comment},
     );
     return _panel(json);
   }

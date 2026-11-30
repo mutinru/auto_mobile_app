@@ -377,8 +377,8 @@ class MockOrderRepository implements OrderRepository {
       reportSummary: review
           ? null
           : const ReportSummary(
-              panelsTotal: 17,
-              panelsInspected: 17,
+              panelsTotal: 19,
+              panelsInspected: 19,
               defectsCount: 2,
               photosCount: 5,
             ),

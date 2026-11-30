@@ -1,4 +1,5 @@
 import '../models/inspection_panel.dart';
+import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 import '../models/panel_status.dart';
 
@@ -25,6 +26,12 @@ sealed class InspectionOp {
         id: id,
         panelId: panel,
         condition: panelConditionFromApi(j['condition'] as String)!,
+      ),
+      'not_checked' => SetNotCheckedOp(
+        id: id,
+        panelId: panel,
+        reason: NotCheckedReason.fromApi(j['reason'] as String)!,
+        comment: j['comment'] as String?,
       ),
       'defect' => SetDefectOp(
         id: id,
@@ -80,6 +87,27 @@ class SetConditionOp extends InspectionOp {
   Map<String, dynamic> toJson() => {
     ..._base('condition'),
     'condition': condition.apiValue,
+  };
+}
+
+/// «Не проверено» вместо оценки (тест-драйв). Отменяет [SetConditionOp]
+/// того же пункта и отменяется им — как на сервере.
+class SetNotCheckedOp extends InspectionOp {
+  const SetNotCheckedOp({
+    required super.id,
+    required super.panelId,
+    required this.reason,
+    this.comment,
+  });
+
+  final NotCheckedReason reason;
+  final String? comment;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    ..._base('not_checked'),
+    'reason': reason.apiValue,
+    'comment': ?comment,
   };
 }
 
@@ -215,6 +243,8 @@ void _apply(InspectionPanel panel, InspectionOp op) {
   switch (op) {
     case SetConditionOp(:final condition):
       panel.applyCondition(condition);
+    case SetNotCheckedOp(:final reason, :final comment):
+      panel.applyNotChecked(reason, comment);
     case SetDefectOp(:final label, :final on):
       panel.setDefect(label, on: on);
     case AddPhotoOp(
@@ -252,6 +282,12 @@ void _apply(InspectionPanel panel, InspectionOp op) {
 
 /// Повтор `InspectionPanel::missing()` с бекенда.
 void _recomputeMissing(InspectionPanel panel) {
+  if (panel.isNotChecked) {
+    panel
+      ..status = PanelStatus.notChecked
+      ..missing = {};
+    return;
+  }
   final c = panel.condition;
   if (c == null) {
     panel

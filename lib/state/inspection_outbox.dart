@@ -10,6 +10,7 @@ import '../data/api_exception.dart';
 import '../data/inspection_cache.dart';
 import '../data/inspection_repository.dart';
 import '../models/inspection_panel.dart';
+import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 import '../util/client_id.dart';
 import '../widgets/api_error.dart';
@@ -229,11 +230,37 @@ class InspectionOutbox extends ChangeNotifier {
 
   Future<void> setCondition(String panelId, PanelCondition condition) async {
     await ready;
-    await _removeWhere((op) => op is SetConditionOp && op.panelId == panelId);
+    await _removeAssessment(panelId);
     await _push(
       (id) => SetConditionOp(id: id, panelId: panelId, condition: condition),
     );
   }
+
+  /// «Не проверено» вместо оценки — последняя из них и уйдёт на сервер.
+  Future<void> setNotChecked(
+    String panelId,
+    NotCheckedReason reason,
+    String? comment,
+  ) async {
+    await ready;
+    await _removeAssessment(panelId);
+    await _push(
+      (id) => SetNotCheckedOp(
+        id: id,
+        panelId: panelId,
+        reason: reason,
+        comment: comment,
+      ),
+    );
+  }
+
+  /// Оценка и «не проверено» заменяют друг друга: неотправленная прежняя
+  /// уже не нужна.
+  Future<void> _removeAssessment(String panelId) => _removeWhere(
+    (op) =>
+        (op is SetConditionOp || op is SetNotCheckedOp) &&
+        op.panelId == panelId,
+  );
 
   Future<void> setDefect(
     String panelId,
@@ -392,6 +419,8 @@ class InspectionOutbox extends ChangeNotifier {
       final panel = switch (op) {
         SetConditionOp(:final panelId, :final condition) =>
           await _repository.updateCondition(panelId, condition),
+        SetNotCheckedOp(:final panelId, :final reason, :final comment) =>
+          await _repository.markNotChecked(panelId, reason, comment),
         SetDefectOp(:final panelId, :final defectId, :final on) =>
           await _repository.setDefect(panelId, defectId, on: on),
         AddPhotoOp(

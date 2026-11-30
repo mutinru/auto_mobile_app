@@ -6,9 +6,10 @@ import '../theme/app_colors.dart';
 import 'car_schematic.dart';
 
 /// Схема осмотра (экран 06 макета): кузов по центру и боковые колонки
-/// .side-rail с пунктами вне кузова (kind = extra — двигатель, пороги,
-/// окна, документы). Первые два extra-пункта — слева, остальные — справа,
-/// в порядке, в котором их отдал сервер. У старых отчётов без extra-пунктов
+/// .side-rail с пунктами вне кузова (kind = extra — двигатель, тест-драйв,
+/// пороги, салон, окна, документы). Первая половина extra-пунктов — слева
+/// (при нечётном числе — на один больше), вторая — справа, в порядке, в
+/// котором их отдал сервер. У старых отчётов без extra-пунктов
 /// колонок нет — остаётся одна схема кузова.
 ///
 /// Колонки стоят в [Row], а не поверх схемы: кузов вписывается в остаток
@@ -32,7 +33,7 @@ class InspectionSchematic extends StatelessWidget {
     final extra = panels.where((p) => p.isExtra).toList();
     if (extra.isEmpty) return car;
 
-    final split = extra.length < 2 ? extra.length : 2;
+    final split = (extra.length + 1) ~/ 2;
     return Row(
       children: [
         _SideRail(panels: extra.sublist(0, split), onTap: onTapPanel),
@@ -44,6 +45,10 @@ class InspectionSchematic extends StatelessWidget {
     );
   }
 }
+
+/// Ширина боковой кнопки (.side-btn в макете) — 42: попасть пальцем
+/// проще, чем по 38 из первой версии макета.
+const double _railWidth = 42;
 
 /// .side-rail — колонка кнопок по центру высоты, gap 8.
 class _SideRail extends StatelessWidget {
@@ -57,12 +62,12 @@ class _SideRail extends StatelessWidget {
     // На низкой схеме (отчёт, маленький экран) колонка ужимается целиком,
     // а не вылезает за край.
     return SizedBox(
-      width: 38,
+      width: _railWidth,
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: SizedBox(
-            width: 38,
+            width: _railWidth,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
