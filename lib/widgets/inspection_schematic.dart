@@ -46,9 +46,9 @@ class InspectionSchematic extends StatelessWidget {
   }
 }
 
-/// Ширина боковой кнопки (.side-btn в макете) — 42: попасть пальцем
-/// проще, чем по 38 из первой версии макета.
-const double _railWidth = 42;
+/// Ширина боковой кнопки (.side-btn в макете) — 44: рекомендуемый минимум
+/// зоны нажатия, по 38 из первой версии макета промахивались.
+const double _railWidth = 44;
 
 /// .side-rail — колонка кнопок по центру высоты, gap 8.
 class _SideRail extends StatelessWidget {
