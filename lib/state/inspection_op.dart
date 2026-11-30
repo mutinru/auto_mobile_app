@@ -1,7 +1,11 @@
+import 'dart:ui' show Rect;
+
+import '../models/inspection_overview.dart';
 import '../models/inspection_panel.dart';
 import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 import '../models/panel_status.dart';
+import '../models/photo_slot.dart';
 
 /// Действие осмотра в очереди ([InspectionOutbox]): исполнитель уже видит его
 /// результат, сервер — ещё нет. Хранится в JSON на диске, поэтому
@@ -11,7 +15,13 @@ sealed class InspectionOp {
 
   /// Номер действия в очереди — по нему очередь снимает отправленное.
   final int id;
-  final String panelId;
+
+  /// Код пункта. null — медиа самого осмотра, как на сервере: фото без
+  /// пункта — общий вид машины, голосовая заметка — итог.
+  final String? panelId;
+
+  /// Действие не уходит на сервер: черновик снимка ждёт «Загрузить».
+  bool get held => false;
 
   /// Файл действия в папке очереди (фото, запись) — удаляется вместе с ним.
   String? get file => null;
@@ -20,22 +30,22 @@ sealed class InspectionOp {
 
   static InspectionOp fromJson(Map<String, dynamic> j) {
     final id = j['id'] as int;
-    final panel = j['panel'] as String;
+    final panel = j['panel'] as String?;
     return switch (j['type'] as String) {
       'condition' => SetConditionOp(
         id: id,
-        panelId: panel,
+        panelId: panel!,
         condition: panelConditionFromApi(j['condition'] as String)!,
       ),
       'not_checked' => SetNotCheckedOp(
         id: id,
-        panelId: panel,
+        panelId: panel!,
         reason: NotCheckedReason.fromApi(j['reason'] as String)!,
         comment: j['comment'] as String?,
       ),
       'defect' => SetDefectOp(
         id: id,
-        panelId: panel,
+        panelId: panel!,
         defectId: j['defect_id'] as int,
         label: j['label'] as String,
         on: j['on'] as bool,
@@ -49,6 +59,13 @@ sealed class InspectionOp {
             ? PhotoSource.gallery
             : PhotoSource.camera,
         takenAt: j['taken_at'] as String?,
+        slot: PhotoSlot.fromApi(j['slot'] as String?),
+        draft: j['draft'] as bool? ?? false,
+        prepared: j['prepared'] as bool? ?? false,
+        plateBoxes: [
+          for (final b in (j['plate_boxes'] as List? ?? const []))
+            _rect(b as List),
+        ],
       ),
       'delete_photo' => DeletePhotoOp(
         id: id,
@@ -74,10 +91,17 @@ sealed class InspectionOp {
   };
 }
 
+Rect _rect(List<dynamic> b) => Rect.fromLTRB(
+  (b[0] as num).toDouble(),
+  (b[1] as num).toDouble(),
+  (b[2] as num).toDouble(),
+  (b[3] as num).toDouble(),
+);
+
 class SetConditionOp extends InspectionOp {
   const SetConditionOp({
     required super.id,
-    required super.panelId,
+    required String super.panelId,
     required this.condition,
   });
 
@@ -95,7 +119,7 @@ class SetConditionOp extends InspectionOp {
 class SetNotCheckedOp extends InspectionOp {
   const SetNotCheckedOp({
     required super.id,
-    required super.panelId,
+    required String super.panelId,
     required this.reason,
     this.comment,
   });
@@ -115,7 +139,7 @@ class SetNotCheckedOp extends InspectionOp {
 class SetDefectOp extends InspectionOp {
   const SetDefectOp({
     required super.id,
-    required super.panelId,
+    required String super.panelId,
     required this.defectId,
     required this.label,
     required this.on,
@@ -135,6 +159,7 @@ class SetDefectOp extends InspectionOp {
 }
 
 /// Загрузка снимка: [clientId] — ключ повтора на сервере (`client_id`).
+/// Без пункта — фото общего вида ([slot] — ракурс или дополнительное).
 class AddPhotoOp extends InspectionOp {
   const AddPhotoOp({
     required super.id,
@@ -143,6 +168,10 @@ class AddPhotoOp extends InspectionOp {
     required this.path,
     this.source = PhotoSource.camera,
     this.takenAt,
+    this.slot,
+    this.draft = false,
+    this.prepared = false,
+    this.plateBoxes = const [],
   });
 
   final String clientId;
@@ -152,8 +181,52 @@ class AddPhotoOp extends InspectionOp {
   final PhotoSource source;
   final String? takenAt;
 
+  /// Ракурс общего вида.
+  final PhotoSlot? slot;
+
+  /// Черновик: номер не проверен — снимок не уходит, пока исполнитель не
+  /// нажмёт «Загрузить» на экране «Скрыть номер».
+  final bool draft;
+
+  /// Файл уже сжат и номер на нём закрашен — отправить как есть.
+  final bool prepared;
+
+  /// Рамки номера в долях кадра (0…1) — экран «Скрыть номер» вернёт их,
+  /// если черновик открыть снова.
+  final List<Rect> plateBoxes;
+
+  @override
+  bool get held => draft;
+
   @override
   String get file => path;
+
+  AddPhotoOp copyWith({
+    String? path,
+    bool? draft,
+    bool? prepared,
+    List<Rect>? plateBoxes,
+  }) => AddPhotoOp(
+    id: id,
+    panelId: panelId,
+    clientId: clientId,
+    path: path ?? this.path,
+    source: source,
+    takenAt: takenAt,
+    slot: slot,
+    draft: draft ?? this.draft,
+    prepared: prepared ?? this.prepared,
+    plateBoxes: plateBoxes ?? this.plateBoxes,
+  );
+
+  PanelPhoto get pendingPhoto => PanelPhoto.pending(
+    clientId: clientId,
+    path: path,
+    source: source,
+    takenAt: takenAt,
+    slot: slot,
+    awaitsPlateCheck: draft,
+  );
 
   @override
   Map<String, dynamic> toJson() => {
@@ -162,6 +235,13 @@ class AddPhotoOp extends InspectionOp {
     'path': path,
     'source': source.apiValue,
     'taken_at': ?takenAt,
+    'slot': ?slot?.apiValue,
+    if (draft) 'draft': true,
+    if (prepared) 'prepared': true,
+    if (plateBoxes.isNotEmpty)
+      'plate_boxes': [
+        for (final b in plateBoxes) [b.left, b.top, b.right, b.bottom],
+      ],
   };
 }
 
@@ -247,20 +327,8 @@ void _apply(InspectionPanel panel, InspectionOp op) {
       panel.applyNotChecked(reason, comment);
     case SetDefectOp(:final label, :final on):
       panel.setDefect(label, on: on);
-    case AddPhotoOp(
-      :final clientId,
-      :final path,
-      :final source,
-      :final takenAt,
-    ):
-      panel.photos.add(
-        PanelPhoto.pending(
-          clientId: clientId,
-          path: path,
-          source: source,
-          takenAt: takenAt,
-        ),
-      );
+    case AddPhotoOp():
+      panel.photos.add(op.pendingPhoto);
       panel.photoCount = panel.photos.length;
     case DeletePhotoOp(:final photoId, :final clientId):
       panel.photos.removeWhere(
@@ -301,4 +369,51 @@ void _recomputeMissing(InspectionPanel panel) {
     if (c.requiresDefect && panel.defects.isEmpty)
       InspectionPanel.missingDefect,
   };
+}
+
+/// Общий вид машины, каким его видит исполнитель: подтверждённый сервером
+/// плюс неотправленные снимки без пункта (как [applyPending] для пунктов).
+/// [confirmed] не меняется.
+InspectionOverview applyPendingOverview(
+  InspectionOverview confirmed,
+  List<InspectionOp> pending,
+) {
+  final ops = pending.where(
+    (op) => op.panelId == null && (op is AddPhotoOp || op is DeletePhotoOp),
+  );
+  if (ops.isEmpty) return confirmed;
+  final view = confirmed.copy();
+  for (final op in ops) {
+    switch (op) {
+      case AddPhotoOp():
+        view.add(op.pendingPhoto);
+      case DeletePhotoOp(:final photoId, :final clientId):
+        view.photos.removeWhere(
+          (p) =>
+              (photoId != null && p.id == photoId) ||
+              (clientId != null && p.clientId == clientId),
+        );
+      default:
+    }
+  }
+  return view;
+}
+
+/// Голосовой итог с неотправленной записью или удалением поверх.
+SummaryAudio? applyPendingSummary(
+  SummaryAudio? confirmed,
+  List<InspectionOp> pending,
+) {
+  var view = confirmed;
+  for (final op in pending) {
+    if (op.panelId != null) continue;
+    switch (op) {
+      case SetAudioOp(:final path, :final seconds):
+        view = SummaryAudio(url: path, seconds: seconds);
+      case DeleteAudioOp():
+        view = null;
+      default:
+    }
+  }
+  return view;
 }

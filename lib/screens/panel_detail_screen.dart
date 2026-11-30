@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
-import '../data/photo_exif.dart';
 import '../models/inspection_panel.dart';
 import '../models/panel_condition.dart';
 import '../models/panel_status.dart';
@@ -12,11 +9,14 @@ import '../state/inspection_store.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/audio_note.dart';
+import '../widgets/inspection_photo_capture.dart';
 import '../widgets/inspection_sync.dart';
 import '../widgets/not_checked_sheet.dart';
 import '../widgets/photo_source_badge.dart';
+import '../widgets/pending_photo_tile.dart';
 import '../widgets/photo_viewer.dart';
 import '../widgets/status_dot.dart';
+import 'plate_mask_screen.dart';
 
 /// Чем закончился экран детали — для схемы, которая его открыла.
 enum PanelExit {
@@ -100,65 +100,35 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
     super.dispose();
   }
 
-  /// Снять камерой или взять из галереи и отправить на сервер.
-  Future<void> _addPhoto() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: context.colors.bg0,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(
-                Icons.photo_camera_outlined,
-                color: context.colors.text2,
-              ),
-              title: Text(
-                'Снять камерой',
-                style: TextStyle(color: context.colors.text1),
-              ),
-              onTap: () => Navigator.of(context).pop(ImageSource.camera),
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.photo_library_outlined,
-                color: context.colors.text2,
-              ),
-              title: Text(
-                'Выбрать из галереи',
-                style: TextStyle(color: context.colors.text1),
-              ),
-              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+  /// Снять камерой или взять из галереи: бампер — черновиком через «Скрыть
+  /// номер», остальное — сразу в очередь.
+  Future<void> _addPhoto() {
+    final panel = widget.store.panelById(_panelId);
+    return captureInspectionPhoto(
+      context,
+      widget.store,
+      panelId: _panelId,
+      title: panel.name,
     );
-    if (source == null) return;
+  }
 
-    // без пересжатия здесь: снимок сожмёт отправка (photo_upload.dart),
-    // иначе JPEG пережимался бы дважды
-    final picked = await ImagePicker().pickImage(source: source);
-    if (picked == null || !mounted) return;
-
-    // снимок — в очередь осмотра: виден сразу (плитка со значком облака),
-    // на сервер уйдёт, когда будет сеть; отказ — снекбаром (listenRejections)
-    // из галереи — с датой съёмки из EXIF: сжатая копия уйдёт без EXIF, а
-    // отчёт помечает такие снимки (ревью №33)
-    final gallery = source == ImageSource.gallery;
-    final takenAt = gallery ? await photoTakenAt(picked.path) : null;
-    if (!mounted) return;
+  /// «Скрыть номер» у снимка из просмотра: черновик — его же экран,
+  /// остальное — закрашенная копия вместо снимка.
+  void _maskPlate(InspectionPanel panel, PanelPhoto photo) {
+    final clientId = photo.clientId;
+    if (photo.awaitsPlateCheck && clientId != null) {
+      unawaited(
+        openPlateCheck(context, widget.store, clientId, title: panel.name),
+      );
+      return;
+    }
     unawaited(
-      widget.store.uploadPhoto(
-        _panelId,
-        picked.path,
-        source: gallery ? PhotoSource.gallery : PhotoSource.camera,
-        takenAt: takenAt,
+      openPlateMask(
+        context,
+        widget.store,
+        panelId: _panelId,
+        photo: photo,
+        title: panel.name,
       ),
     );
   }
@@ -383,26 +353,46 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                                 Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: InkWell(
-                                    // на весь экран; исполнитель там же удаляет
-                                    onTap: () => openPhotoGallery(
-                                      context,
-                                      [for (final p in panel.photos) p.url],
-                                      thumbUrls: [
-                                        for (final p in panel.photos)
-                                          p.thumbUrl,
-                                      ],
-                                      captions: [
-                                        for (final p in panel.photos)
-                                          photoSourceCaption(p),
-                                      ],
-                                      initialIndex: i,
-                                      onDelete: store.readOnly
-                                          ? null
-                                          : (index) => store.deletePhoto(
-                                              _panelId,
-                                              panel.photos[index],
-                                            ),
-                                    ),
+                                    // черновик — обратно в «Скрыть номер»;
+                                    // остальное на весь экран, исполнитель
+                                    // там же удаляет и скрывает номер
+                                    onTap:
+                                        photo.awaitsPlateCheck &&
+                                            !store.readOnly
+                                        ? () => openPlateCheck(
+                                            context,
+                                            store,
+                                            photo.clientId!,
+                                            title: panel.name,
+                                          )
+                                        : () => openPhotoGallery(
+                                            context,
+                                            [
+                                              for (final p in panel.photos)
+                                                p.url,
+                                            ],
+                                            thumbUrls: [
+                                              for (final p in panel.photos)
+                                                p.thumbUrl,
+                                            ],
+                                            captions: [
+                                              for (final p in panel.photos)
+                                                photoSourceCaption(p),
+                                            ],
+                                            initialIndex: i,
+                                            onDelete: store.readOnly
+                                                ? null
+                                                : (index) => store.deletePhoto(
+                                                    _panelId,
+                                                    panel.photos[index],
+                                                  ),
+                                            onMaskPlate: store.readOnly
+                                                ? null
+                                                : (index) => _maskPlate(
+                                                    panel,
+                                                    panel.photos[index],
+                                                  ),
+                                          ),
                                     borderRadius: BorderRadius.circular(12),
                                     child: Container(
                                       width: 72,
@@ -418,8 +408,9 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                                         fit: StackFit.expand,
                                         children: [
                                           photo.isPending
-                                              ? _PendingPhotoTile(
+                                              ? PendingPhotoTile(
                                                   path: photo.localPath!,
+                                                  draft: photo.awaitsPlateCheck,
                                                 )
                                               : Image.network(
                                                   photo.thumbUrl,
@@ -829,45 +820,6 @@ class _DefectChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Снимок из очереди: ещё не на сервере — значок облака в углу.
-class _PendingPhotoTile extends StatelessWidget {
-  const _PendingPhotoTile({required this.path});
-
-  final String path;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.file(
-          File(path),
-          fit: BoxFit.cover,
-          cacheWidth: (72 * MediaQuery.devicePixelRatioOf(context)).round(),
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-        ),
-        Positioned(
-          right: 4,
-          bottom: 4,
-          child: Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: Colors.black54,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.cloud_upload_outlined,
-              size: 12,
-              color: Colors.white,
-              semanticLabel: 'не отправлено',
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

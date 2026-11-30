@@ -1,9 +1,11 @@
 import '../models/car.dart';
 import '../widgets/api_error.dart';
 import '../models/defect_def.dart';
+import '../models/inspection_overview.dart';
 import '../models/inspection_panel.dart';
 import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
+import '../models/photo_slot.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_client.dart';
@@ -48,7 +50,15 @@ class ApiInspectionRepository implements InspectionRepository {
     final panels = (data['panels'] as List)
         .map((p) => InspectionPanel.fromJson(p as Map<String, dynamic>))
         .toList();
-    return (car: car, panels: panels, offline: offline);
+    return (
+      car: car,
+      panels: panels,
+      overview: InspectionOverview.fromJson(
+        data['overview'] as Map<String, dynamic>?,
+      ),
+      summaryAudio: SummaryAudio.maybe(data['summary_audio']),
+      offline: offline,
+    );
   }
 
   @override
@@ -130,19 +140,92 @@ class ApiInspectionRepository implements InspectionRepository {
     String? clientId,
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
-  }) {
-    return withUploadCopy(
+    bool prepared = false,
+  }) async => _panel(
+    await _sendPhoto(
+      '/inspections/$inspectionId/panels/$panelId/photos',
       filePath,
-      (upload) async => _multipart(
-        '/inspections/$inspectionId/panels/$panelId/photos',
-        await http.MultipartFile.fromPath('photo', upload),
-        fields: {
-          'client_id': ?clientId,
-          'source': source.apiValue,
-          'taken_at': ?takenAt,
-        },
-      ),
+      prepared: prepared,
+      fields: {
+        'client_id': ?clientId,
+        'source': source.apiValue,
+        'taken_at': ?takenAt,
+      },
+    ),
+  );
+
+  @override
+  Future<InspectionOverview> uploadOverviewPhoto(
+    String filePath, {
+    PhotoSlot? slot,
+    String? clientId,
+    PhotoSource source = PhotoSource.camera,
+    String? takenAt,
+    bool prepared = false,
+  }) async => _overview(
+    await _sendPhoto(
+      '/inspections/$inspectionId/overview/photos',
+      filePath,
+      prepared: prepared,
+      fields: {
+        'slot': ?slot?.apiValue,
+        'client_id': ?clientId,
+        'source': source.apiValue,
+        'taken_at': ?takenAt,
+      },
+    ),
+  );
+
+  @override
+  Future<InspectionOverview> deleteOverviewPhoto(int photoId) async =>
+      _overview(
+        await _client.delete(
+          '/inspections/$inspectionId/overview/photos/$photoId',
+        ),
+      );
+
+  @override
+  Future<SummaryAudio> uploadSummaryAudio(
+    String filePath,
+    int durationSeconds,
+  ) async {
+    final json = await _client.multipart(
+      '/inspections/$inspectionId/summary-audio',
+      fields: {'duration_seconds': '$durationSeconds'},
+      files: [await http.MultipartFile.fromPath('audio', filePath)],
     );
+    final data = json['data'] as Map<String, dynamic>;
+    await InspectionCache.saveSummaryAudio(inspectionId, data);
+    return SummaryAudio.fromJson(data);
+  }
+
+  @override
+  Future<void> deleteSummaryAudio() async {
+    await _client.delete('/inspections/$inspectionId/summary-audio');
+    await InspectionCache.saveSummaryAudio(inspectionId, null);
+  }
+
+  /// Снимок — сжатой копией ([withUploadCopy]); подготовленный (уже сжат,
+  /// номер закрашен) — как есть: JPEG не пережимается дважды.
+  Future<Map<String, dynamic>> _sendPhoto(
+    String path,
+    String filePath, {
+    required bool prepared,
+    required Map<String, String> fields,
+  }) async {
+    Future<Map<String, dynamic>> send(String upload) async => _client.multipart(
+      path,
+      fields: fields,
+      files: [await http.MultipartFile.fromPath('photo', upload)],
+    );
+    return prepared ? send(filePath) : withUploadCopy(filePath, send);
+  }
+
+  /// Общий вид из ответа — в копию осмотра, чтобы та не отставала.
+  Future<InspectionOverview> _overview(Map<String, dynamic> json) async {
+    final data = json['data'] as Map<String, dynamic>;
+    await InspectionCache.saveOverview(inspectionId, data);
+    return InspectionOverview.fromJson(data);
   }
 
   @override

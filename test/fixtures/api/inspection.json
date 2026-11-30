@@ -108,6 +108,7 @@
                             "url": "/api/media/photos/1?expires=EXPIRES&signature=SIGNATURE",
                             "thumb_url": "/api/media/photos/1/thumb?expires=EXPIRES&signature=SIGNATURE",
                             "label": null,
+                            "slot": null,
                             "source": "camera",
                             "taken_at": null,
                             "taken_before_start": null
@@ -401,7 +402,28 @@
                     ],
                     "audio_note": null
                 }
-            ]
+            ],
+            "overview": {
+                "photos": [
+                    {
+                        "id": 2,
+                        "client_id": "00000000-0000-0000-0000-000000000000",
+                        "url": "/api/media/photos/2?expires=EXPIRES&signature=SIGNATURE",
+                        "thumb_url": "/api/media/photos/2/thumb?expires=EXPIRES&signature=SIGNATURE",
+                        "label": null,
+                        "slot": "front",
+                        "source": "camera",
+                        "taken_at": null,
+                        "taken_before_start": null
+                    }
+                ],
+                "extra_limit": 4
+            },
+            "summary_audio": {
+                "id": 1,
+                "url": "/api/media/audio-notes/1?expires=EXPIRES&signature=SIGNATURE",
+                "duration_seconds": 40
+            }
         }
     }
 }

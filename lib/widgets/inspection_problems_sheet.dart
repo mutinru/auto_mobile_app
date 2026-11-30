@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/inspection_panel.dart';
 import '../screens/panel_detail_screen.dart';
+import '../screens/plate_mask_screen.dart';
 import '../state/inspection_store.dart';
 import '../theme/app_colors.dart';
 import 'app_ui.dart';
@@ -50,6 +51,9 @@ class _ProblemsSheet extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final problems = store.problems;
+        // черновики с непроверенным номером тоже держат отчёт
+        final drafts = store.drafts;
+        final total = problems.length + drafts.length;
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -62,9 +66,9 @@ class _ProblemsSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    problems.isEmpty
+                    total == 0
                         ? 'Всё заполнено'
-                        : 'Осталось исправить · ${problems.length}',
+                        : 'Осталось исправить · $total',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
@@ -73,21 +77,39 @@ class _ProblemsSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    problems.isEmpty
+                    total == 0
                         ? 'Можно формировать отчёт'
                         : 'Без этого отчёт не отправить — нажмите на пункт',
                     style: TextStyle(fontSize: 12, color: context.colors.text3),
                   ),
                   const SizedBox(height: 12),
-                  if (problems.isNotEmpty)
+                  if (total > 0)
                     Flexible(
                       child: ListView(
                         shrinkWrap: true,
                         children: [
                           for (final p in problems)
                             _ProblemRow(
-                              panel: p,
+                              title: p.name,
+                              reason: p.missingLabel ?? '',
                               onTap: () => _open(context, p),
+                            ),
+                          for (final d in drafts)
+                            _ProblemRow(
+                              title: store.photoTitle(
+                                panelId: d.panelId,
+                                slot: d.slot,
+                              ),
+                              reason: 'проверьте номер и нажмите «Загрузить»',
+                              onTap: () => openPlateCheck(
+                                context,
+                                store,
+                                d.clientId,
+                                title: store.photoTitle(
+                                  panelId: d.panelId,
+                                  slot: d.slot,
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -112,9 +134,14 @@ class _ProblemsSheet extends StatelessWidget {
 }
 
 class _ProblemRow extends StatelessWidget {
-  const _ProblemRow({required this.panel, required this.onTap});
+  const _ProblemRow({
+    required this.title,
+    required this.reason,
+    required this.onTap,
+  });
 
-  final InspectionPanel panel;
+  final String title;
+  final String reason;
   final VoidCallback onTap;
 
   @override
@@ -143,7 +170,7 @@ class _ProblemRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      panel.name,
+                      title,
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
@@ -152,7 +179,7 @@ class _ProblemRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      panel.missingLabel ?? '',
+                      reason,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: context.colors.progressText,

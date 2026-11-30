@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/inspection_panel.dart';
+import '../state/inspection_op.dart';
 import '../state/inspection_store.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/audio_note.dart';
 import '../widgets/inspection_report_parts.dart';
 import 'panel_detail_screen.dart';
+import 'plate_mask_screen.dart';
 
 /// Экран 09 макета — «сводка и отчёт».
 class InspectionSummaryScreen extends StatelessWidget {
@@ -36,6 +41,7 @@ class InspectionSummaryScreen extends StatelessWidget {
         final incomplete = store.readOnly
             ? const <InspectionPanel>[]
             : store.incompletePanels;
+        final drafts = store.readOnly ? const <AddPhotoOp>[] : store.drafts;
 
         return Scaffold(
           body: SafeArea(
@@ -75,6 +81,27 @@ class InspectionSummaryScreen extends StatelessWidget {
                           ),
                         const SizedBox(height: 22),
                       ],
+                      // черновики: номер не проверен — без «Загрузить» снимок
+                      // не уйдёт, а отчёт не отправится
+                      if (drafts.isNotEmpty) ...[
+                        SectionHead(
+                          'Проверьте номер',
+                          extra: '${drafts.length}',
+                        ),
+                        for (final d in drafts)
+                          _DraftItem(
+                            title: _draftTitle(d),
+                            onTap: () => unawaited(
+                              openPlateCheck(
+                                context,
+                                store,
+                                d.clientId,
+                                title: _draftTitle(d),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 22),
+                      ],
                       ReportScoreCard(panels: panels),
                       const SizedBox(height: 12),
                       ReportStats(panels: panels),
@@ -94,6 +121,21 @@ class InspectionSummaryScreen extends StatelessWidget {
                         )
                       else
                         for (final p in defective) ReportDefectItem(panel: p),
+                      // итог голосом — рядом с вердиктом в отчёте; одна
+                      // запись на осмотр, по желанию
+                      if (!store.readOnly) ...[
+                        const SizedBox(height: 22),
+                        const SectionHead('Итог голосом', extra: 'по желанию'),
+                        AudioNoteEditor(
+                          key: const ValueKey('summary-audio'),
+                          seed: 'summary',
+                          url: store.summaryAudio?.url,
+                          seconds: store.summaryAudio?.seconds,
+                          readOnly: false,
+                          onRecorded: store.uploadSummaryAudio,
+                          onDelete: store.deleteSummaryAudio,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -109,7 +151,10 @@ class InspectionSummaryScreen extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text(
-                            store.isWaitingForNetwork
+                            drafts.length == store.pendingCount
+                                ? 'Проверьте номер на фото и нажмите '
+                                      '«Загрузить» (${drafts.length})'
+                                : store.isWaitingForNetwork
                                 ? 'Нет связи — отчёт отправится, когда '
                                       'сохранятся все изменения '
                                       '(${store.pendingCount})'
@@ -135,6 +180,67 @@ class InspectionSummaryScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  String _draftTitle(AddPhotoOp draft) =>
+      store.photoTitle(panelId: draft.panelId, slot: draft.slot);
+}
+
+/// Фото ждёт проверки номера; тап — экран «Скрыть номер».
+class _DraftItem extends StatelessWidget {
+  const _DraftItem({required this.title, required this.onTap});
+
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: context.colors.bg1,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.blur_on_outlined,
+              size: 16,
+              color: context.colors.progressText,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: context.colors.text1,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'фото ждёт «Загрузить»',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.colors.progressText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, size: 14, color: context.colors.text3),
+          ],
+        ),
+      ),
     );
   }
 }

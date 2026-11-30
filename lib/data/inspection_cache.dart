@@ -89,6 +89,22 @@ abstract final class InspectionCache {
         await _put(_inspection(id), data);
       });
 
+  /// Ответ мутации общего вида — общий вид целиком: подменить его в копии.
+  static Future<void> saveOverview(int id, Map<String, dynamic> overview) =>
+      _patch(id, 'overview', overview);
+
+  /// Голосовой итог из ответа (null — удалён): подменить его в копии.
+  static Future<void> saveSummaryAudio(int id, Map<String, dynamic>? audio) =>
+      _patch(id, 'summary_audio', audio);
+
+  static Future<void> _patch(int id, String key, Object? value) =>
+      _serial(() async {
+        final data = await _read(_inspection(id)) as Map<String, dynamic>?;
+        if (data == null) return;
+        data[key] = value;
+        await _put(_inspection(id), data);
+      });
+
   /// Выход и удаление аккаунта: копии осмотров (с адресами и номерами
   /// машин) не должны пережить сессию. Очереди не трогаем — их отправит
   /// тот же исполнитель, когда войдёт снова.

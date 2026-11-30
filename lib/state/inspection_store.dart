@@ -1,14 +1,18 @@
 import 'dart:async';
 
+import 'dart:ui' show Rect;
+
 import 'package:flutter/foundation.dart';
 
 import '../data/inspection_repository.dart';
 import '../models/car.dart';
 import '../models/defect_def.dart';
+import '../models/inspection_overview.dart';
 import '../models/inspection_panel.dart';
 import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
 import '../models/panel_status.dart';
+import '../models/photo_slot.dart';
 import '../widgets/api_error.dart';
 import 'inspection_op.dart';
 import 'inspection_outbox.dart';
@@ -48,6 +52,13 @@ class InspectionStore extends ChangeNotifier {
 
   /// [_confirmed] с действиями очереди поверх — то, что видит исполнитель.
   List<InspectionPanel> _panels = const [];
+
+  /// Медиа самого осмотра (не пункты): общий вид машины и голосовой итог —
+  /// подтверждённые сервером и с очередью поверх.
+  InspectionOverview _confirmedOverview = InspectionOverview();
+  InspectionOverview _overview = InspectionOverview();
+  SummaryAudio? _confirmedSummary;
+  SummaryAudio? _summary;
   List<DefectDef> _defectCatalog = const [];
 
   /// код пункта -> метки доступных дефектов в порядке каталога; строится
@@ -77,7 +88,18 @@ class InspectionStore extends ChangeNotifier {
   bool get canSendReport => isReportComplete && pendingCount == 0;
 
   void _recompute() {
-    _panels = applyPending(_confirmed, _outbox?.pending ?? const []);
+    final pending = _outbox?.pending ?? const <InspectionOp>[];
+    _panels = applyPending(_confirmed, pending);
+    _overview = applyPendingOverview(_confirmedOverview, pending);
+    _summary = applyPendingSummary(_confirmedSummary, pending);
+  }
+
+  void _apply(InspectionSnapshot snapshot) {
+    _car = snapshot.car;
+    _confirmed = snapshot.panels;
+    _confirmedOverview = snapshot.overview;
+    _confirmedSummary = snapshot.summaryAudio;
+    _offline = snapshot.offline;
   }
 
   void _onOutboxChanged() {
@@ -94,11 +116,21 @@ class InspectionStore extends ChangeNotifier {
         _onOutboxChanged();
         // сервер ответил — сеть вернулась: копию заменит свежий осмотр
         if (_offline) unawaited(_refresh());
+      case OverviewConfirmed(:final overview):
+        _confirmedOverview = overview;
+        _onOutboxChanged();
+        if (_offline) unawaited(_refresh());
+      case SummaryConfirmed(:final audio):
+        _confirmedSummary = audio;
+        _onOutboxChanged();
+        if (_offline) unawaited(_refresh());
       case OpRejected(:final panelId, :final message):
-        final name = _confirmed
-            .where((p) => p.id == panelId)
-            .map((p) => p.name)
-            .firstOrNull;
+        final name = panelId == null
+            ? 'Общий вид или итог'
+            : _confirmed
+                  .where((p) => p.id == panelId)
+                  .map((p) => p.name)
+                  .firstOrNull;
         _rejections.add(
           name == null
               ? 'Не сохранилось: $message'
@@ -119,9 +151,7 @@ class InspectionStore extends ChangeNotifier {
     try {
       final snapshot = await _repository.fetchInspection();
       if (snapshot.offline) return;
-      _car = snapshot.car;
-      _confirmed = snapshot.panels;
-      _offline = false;
+      _apply(snapshot);
       _onOutboxChanged();
     } catch (_) {
       // не вышло — останется то, что было
@@ -137,6 +167,31 @@ class InspectionStore extends ChangeNotifier {
   }
 
   Car? get car => _car;
+
+  /// Общий вид машины (ракурсы и дополнительные фото) с очередью поверх.
+  InspectionOverview get overview => _overview;
+
+  /// Голосовой итог исполнителя; файл на телефоне, пока не отправлен.
+  SummaryAudio? get summaryAudio => _summary;
+
+  /// Черновики снимков: номер не проверен, на сервер не уходят — отчёт не
+  /// отправить, пока они есть (они в очереди).
+  List<AddPhotoOp> get drafts => _outbox?.drafts ?? const [];
+
+  /// Что снято: «Передний бампер», «Общий вид · спереди» — для черновиков
+  /// и экрана «Скрыть номер».
+  String photoTitle({String? panelId, PhotoSlot? slot}) {
+    if (panelId == null) {
+      return slot == null
+          ? 'Общий вид'
+          : 'Общий вид · ${slot.label.toLowerCase()}';
+    }
+    return _panels.where((p) => p.id == panelId).firstOrNull?.name ?? panelId;
+  }
+
+  /// Неотправленный снимок по ключу — экран «Скрыть номер» берёт из него
+  /// файл и прежние рамки.
+  AddPhotoOp? queuedPhoto(String clientId) => _outbox?.queuedPhoto(clientId);
 
   /// Текст ошибки загрузки — без него экран остался бы на спиннере:
   /// гейт там ещё и на car == null.
@@ -210,9 +265,7 @@ class InspectionStore extends ChangeNotifier {
         _repository.fetchDefectCatalog(),
       ]);
       final snapshot = results[0] as InspectionSnapshot;
-      _car = snapshot.car;
-      _confirmed = snapshot.panels;
-      _offline = snapshot.offline;
+      _apply(snapshot);
       _defectCatalog = results[1] as List<DefectDef>;
       _defectsByPanel = _indexDefects(_defectCatalog, _confirmed);
       _recompute();
@@ -269,6 +322,17 @@ class InspectionStore extends ChangeNotifier {
   ) async {
     final outbox = _outbox;
     if (outbox == null) return _replacePanel(await direct());
+    await enqueue(outbox);
+    await outbox.flush();
+  }
+
+  /// [_queue] для медиа самого осмотра: прямой путь сам применяет ответ.
+  Future<void> _queueMedia(
+    Future<void> Function(InspectionOutbox outbox) enqueue,
+    Future<void> Function() direct,
+  ) async {
+    final outbox = _outbox;
+    if (outbox == null) return direct();
     await enqueue(outbox);
     await outbox.flush();
   }
@@ -337,4 +401,135 @@ class InspectionStore extends ChangeNotifier {
     (o) => o.deletePhoto(panelId, photo),
     () => _repository.deletePhoto(photo.id),
   );
+
+  // --- медиа осмотра: общий вид, голосовой итог, черновики -------------
+
+  /// Снимок общего вида: с [slot] — ракурс (новый заменяет прежний), без —
+  /// дополнительный.
+  Future<void> uploadOverviewPhoto(
+    PhotoSlot? slot,
+    String filePath, {
+    PhotoSource source = PhotoSource.camera,
+    String? takenAt,
+  }) => _queueMedia(
+    (o) => o
+        .addPhoto(null, filePath, slot: slot, source: source, takenAt: takenAt)
+        .then((_) {}),
+    () => _repository
+        .uploadOverviewPhoto(
+          filePath,
+          slot: slot,
+          source: source,
+          takenAt: takenAt,
+        )
+        .then((overview) => _confirmOverview(overview)),
+  );
+
+  Future<void> deleteOverviewPhoto(PanelPhoto photo) => _queueMedia(
+    (o) => o.deletePhoto(null, photo),
+    () => _repository
+        .deleteOverviewPhoto(photo.id)
+        .then((overview) => _confirmOverview(overview)),
+  );
+
+  /// Черновик снимка пункта или общего вида: номер ещё не проверен, на
+  /// сервер он уйдёт только после «Загрузить» ([finishPlateCheck]).
+  /// Возвращает ключ снимка; без очереди (только просмотр) — null.
+  Future<String?> addPhotoDraft(
+    String? panelId,
+    String filePath, {
+    PhotoSlot? slot,
+    PhotoSource source = PhotoSource.camera,
+    String? takenAt,
+  }) async {
+    final outbox = _outbox;
+    if (outbox == null) return null;
+    return outbox.addPhoto(
+      panelId,
+      filePath,
+      slot: slot,
+      source: source,
+      takenAt: takenAt,
+      draft: true,
+    );
+  }
+
+  /// «Загрузить» на экране «Скрыть номер»: снимок с закрашенным номером
+  /// ([maskedPath]; null — номера в кадре нет, уходит как снят) выходит из
+  /// черновиков в отправку.
+  Future<void> finishPlateCheck(
+    String clientId, {
+    String? maskedPath,
+    List<Rect> plateBoxes = const [],
+  }) async {
+    final outbox = _outbox;
+    if (outbox == null) return;
+    await outbox.updateQueuedPhoto(
+      clientId,
+      maskedPath: maskedPath,
+      release: true,
+      plateBoxes: plateBoxes,
+    );
+    // сеть не ждём: снимок уйдёт очередью
+    unawaited(outbox.flush());
+  }
+
+  /// Экран «Скрыть номер» закрыли без «Загрузить»: черновик остаётся, рамки
+  /// запоминаются до следующего раза.
+  Future<void> keepDraft(String clientId, List<Rect> plateBoxes) async =>
+      _outbox?.updateQueuedPhoto(clientId, plateBoxes: plateBoxes);
+
+  /// «Скрыть номер» у снимка, который уже не черновик: ещё в очереди — файл
+  /// подменяется закрашенным; уже на сервере — закрашенная копия
+  /// загружается вместо него (ракурс заменится сам, остальное — удалением
+  /// исходника).
+  Future<void> replaceWithMasked(
+    String? panelId,
+    PanelPhoto photo,
+    String maskedPath,
+  ) async {
+    final outbox = _outbox;
+    if (outbox == null) return;
+    final clientId = photo.clientId;
+    if (photo.isPending &&
+        clientId != null &&
+        await outbox.updateQueuedPhoto(clientId, maskedPath: maskedPath)) {
+      unawaited(outbox.flush());
+      return;
+    }
+    await outbox.addPhoto(
+      panelId,
+      maskedPath,
+      slot: photo.slot,
+      source: photo.source,
+      takenAt: photo.takenAt,
+      prepared: true,
+    );
+    if (photo.slot == null) await outbox.deletePhoto(panelId, photo);
+    unawaited(outbox.flush());
+  }
+
+  /// Голосовой итог — один на осмотр, новый заменяет прежний.
+  Future<void> uploadSummaryAudio(String filePath, int durationSeconds) =>
+      _queueMedia(
+        (o) => o.setAudio(null, filePath, durationSeconds),
+        () => _repository
+            .uploadSummaryAudio(filePath, durationSeconds)
+            .then((audio) => _confirmSummary(audio)),
+      );
+
+  Future<void> deleteSummaryAudio() => _queueMedia(
+    (o) => o.deleteAudio(null),
+    () => _repository.deleteSummaryAudio().then((_) => _confirmSummary(null)),
+  );
+
+  void _confirmOverview(InspectionOverview overview) {
+    _confirmedOverview = overview;
+    _onOutboxChanged();
+  }
+
+  void _confirmSummary(SummaryAudio? audio) {
+    _confirmedSummary = audio;
+    _onOutboxChanged();
+  }
 }

@@ -2,6 +2,7 @@ import '../config/api_config.dart';
 import 'not_checked_reason.dart';
 import 'panel_condition.dart';
 import 'panel_status.dart';
+import 'photo_slot.dart';
 
 /// Откуда снимок детали (ревью №33): у снимка из галереи отчёт показывает
 /// пометку и дату съёмки — заказчик сам решает, доверять ли.
@@ -14,8 +15,8 @@ enum PhotoSource {
   final String apiValue;
 }
 
-/// Снимок детали: id — для удаления (DELETE /photos/{id}), url — абсолютная
-/// подписанная ссылка, Bearer не нужен.
+/// Снимок осмотра — пункта или общего вида машины: id — для удаления, url —
+/// абсолютная подписанная ссылка, Bearer не нужен.
 class PanelPhoto {
   const PanelPhoto({
     required this.id,
@@ -26,19 +27,43 @@ class PanelPhoto {
     this.source = PhotoSource.camera,
     this.takenAt,
     this.takenBeforeStart,
-  }) : thumbUrl = thumbUrl ?? url;
+    this.slot,
+  }) : thumbUrl = thumbUrl ?? url,
+       awaitsPlateCheck = false;
 
   /// Ещё не отправленный снимок из очереди осмотра: файл на телефоне.
+  /// [awaitsPlateCheck] — черновик: ждёт «Скрыть номер» и «Загрузить».
   const PanelPhoto.pending({
     required String this.clientId,
     required String path,
     this.source = PhotoSource.camera,
     this.takenAt,
+    this.slot,
+    this.awaitsPlateCheck = false,
   }) : id = 0,
        url = path,
        thumbUrl = path,
        localPath = path,
        takenBeforeStart = null;
+
+  /// Снимок из ответа сервера (PhotoResource).
+  factory PanelPhoto.fromJson(Map<String, dynamic> p) => PanelPhoto(
+    id: p['id'] as int,
+    url: _absolute(p['url'] as String),
+    thumbUrl: mediaUrl(p['thumb_url'] as String?),
+    clientId: p['client_id'] as String?,
+    source: p['source'] == 'gallery' ? PhotoSource.gallery : PhotoSource.camera,
+    takenAt: p['taken_at'] as String?,
+    takenBeforeStart: p['taken_before_start'] as bool?,
+    slot: PhotoSlot.fromApi(p['slot'] as String?),
+  );
+
+  /// Ракурс общего вида; у снимка пункта и дополнительного — null.
+  final PhotoSlot? slot;
+
+  /// Черновик: снят, но номер ещё не проверен — на сервер не уходит, пока
+  /// исполнитель не нажмёт «Загрузить» на экране «Скрыть номер».
+  final bool awaitsPlateCheck;
 
   /// С камеры или из галереи.
   final PhotoSource source;
@@ -264,17 +289,7 @@ class InspectionPanel {
       maxPhotos: json['max_photos'] as int,
       photos: [
         for (final p in (json['photos'] as List? ?? const []))
-          PanelPhoto(
-            id: (p as Map<String, dynamic>)['id'] as int,
-            url: _absolute(p['url'] as String),
-            thumbUrl: mediaUrl(p['thumb_url'] as String?),
-            clientId: p['client_id'] as String?,
-            source: p['source'] == 'gallery'
-                ? PhotoSource.gallery
-                : PhotoSource.camera,
-            takenAt: p['taken_at'] as String?,
-            takenBeforeStart: p['taken_before_start'] as bool?,
-          ),
+          PanelPhoto.fromJson(p as Map<String, dynamic>),
       ],
       audioNoteSeconds: audioNote?['duration_seconds'] as int?,
       audioNoteUrl: audioNote == null

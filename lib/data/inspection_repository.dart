@@ -1,14 +1,20 @@
 import '../models/car.dart';
 import '../models/defect_def.dart';
+import '../models/inspection_overview.dart';
 import '../models/inspection_panel.dart';
 import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
+import '../models/photo_slot.dart';
 
 /// [offline] — сети нет, осмотр взят из копии на телефоне
-/// (`InspectionCache`): фото с сервера в ней не откроются.
+/// (`InspectionCache`): фото с сервера в ней не откроются. [overview] и
+/// [summaryAudio] — медиа уровня осмотра (общий вид машины и голосовой
+/// итог), не пункты.
 typedef InspectionSnapshot = ({
   Car car,
   List<InspectionPanel> panels,
+  InspectionOverview overview,
+  SummaryAudio? summaryAudio,
   bool offline,
 });
 
@@ -47,13 +53,34 @@ abstract class InspectionRepository {
 
   /// Загрузить снимок детали (multipart). Возвращает обновлённую деталь.
   /// [clientId] — ключ повтора: сервер не создаст второе фото с тем же.
+  /// [prepared] — файл уже сжат (и номер на нём закрашен): второй раз не
+  /// пережимать.
   Future<InspectionPanel> uploadPhoto(
     String panelId,
     String filePath, {
     String? clientId,
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
+    bool prepared = false,
   });
+
+  /// Снимок общего вида машины: с [slot] — ракурс (заменяет прежний), без —
+  /// дополнительное фото. Возвращает общий вид целиком.
+  Future<InspectionOverview> uploadOverviewPhoto(
+    String filePath, {
+    PhotoSlot? slot,
+    String? clientId,
+    PhotoSource source = PhotoSource.camera,
+    String? takenAt,
+    bool prepared = false,
+  });
+
+  Future<InspectionOverview> deleteOverviewPhoto(int photoId);
+
+  /// Голосовой итог исполнителя — один на осмотр, новый заменяет прежний.
+  Future<SummaryAudio> uploadSummaryAudio(String filePath, int durationSeconds);
+
+  Future<void> deleteSummaryAudio();
 
   /// Загрузить или заменить голосовую заметку детали (одна на деталь).
   /// Длительность считает клиент — сервер аудио не разбирает.

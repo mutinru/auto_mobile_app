@@ -39,6 +39,7 @@ class _Flaky extends MockInspectionRepository {
     String? clientId,
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
+    bool prepared = false,
   }) async {
     _net();
     return super.uploadPhoto(

@@ -13,6 +13,7 @@ import '../widgets/inspection_schematic.dart';
 import '../widgets/inspection_sync.dart';
 import '../widgets/progress_summary.dart';
 import 'inspection_summary_screen.dart';
+import 'overview_photos_screen.dart';
 import 'panel_detail_screen.dart';
 import 'panel_list_view.dart';
 
@@ -99,7 +100,7 @@ class _InspectionOverviewScreenState extends State<InspectionOverviewScreen> {
         onPressed: () => _openPanel(unrated.id),
       );
     }
-    final problems = store.problems.length;
+    final problems = store.problems.length + store.drafts.length;
     if (problems > 0) {
       return NextStepButton(
         caption: 'Осталось исправить · $problems',
@@ -270,6 +271,16 @@ class _InspectionOverviewScreenState extends State<InspectionOverviewScreen> {
                         ? 'Нажмите на деталь, чтобы посмотреть оценку'
                         : 'Нажмите на деталь или пункт сбоку',
                   ),
+                // общий вид машины — не пункт: отдельной строкой над схемой
+                if (!store.readOnly || !store.overview.isEmpty)
+                  _OverviewRow(
+                    store: store,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => OverviewPhotosScreen(store: store),
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: _tab == 0
                       ? Padding(
@@ -315,6 +326,74 @@ class _InspectionOverviewScreenState extends State<InspectionOverviewScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// «Общий вид · 2 из 8» — фото машины целиком (ракурсы и дополнительные).
+/// Черновик с непроверенным номером — пометка: отчёт без «Загрузить» не
+/// отправить.
+class _OverviewRow extends StatelessWidget {
+  const _OverviewRow({required this.store, required this.onTap});
+
+  final InspectionStore store;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final overview = store.overview;
+    final drafts = overview.photos.where((p) => p.awaitsPlateCheck).length;
+    final count = '${overview.photos.length} из ${overview.capacity}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: InkWell(
+        key: const ValueKey('overview-row'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: context.colors.bg1,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.directions_car_outlined,
+                size: 18,
+                color: context.colors.text2,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Общий вид',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: context.colors.text1,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  drafts > 0
+                      ? 'проверьте номер · $drafts'
+                      : store.readOnly
+                      ? count
+                      : '$count · по желанию',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: drafts > 0
+                        ? context.colors.progressText
+                        : context.colors.text3,
+                  ),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 16, color: context.colors.text3),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

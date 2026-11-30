@@ -44,7 +44,13 @@ class _Server extends MockInspectionRepository {
   @override
   Future<InspectionSnapshot> fetchInspection() async {
     final s = await super.fetchInspection();
-    return (car: s.car, panels: s.panels, offline: fromCopy);
+    return (
+      car: s.car,
+      panels: s.panels,
+      overview: s.overview,
+      summaryAudio: s.summaryAudio,
+      offline: fromCopy,
+    );
   }
 
   Future<void> _net(String call) async {
@@ -84,6 +90,7 @@ class _Server extends MockInspectionRepository {
     String? clientId,
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
+    bool prepared = false,
   }) async {
     await _net('photo $panelId');
     final panel = await super.uploadPhoto(

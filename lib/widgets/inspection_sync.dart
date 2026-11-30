@@ -16,9 +16,16 @@ class InspectionSyncBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final n = store.pendingCount;
+    // черновики (номер не проверен) ждут исполнителя, а не сеть — их
+    // плашка не считает
+    final drafts = store.drafts.length;
+    final n = store.pendingCount - drafts;
     final changes = '$n ${plural(n, 'изменение', 'изменения', 'изменений')}';
     final (IconData icon, String text)? content = switch (n) {
+      0 when drafts > 0 => (
+        Icons.blur_on_outlined,
+        'Проверьте номер на фото и нажмите «Загрузить» ($drafts)',
+      ),
       0 when store.isOffline => (
         Icons.cloud_off_outlined,
         'Без сети — показана сохранённая копия. Нажмите, чтобы обновить',

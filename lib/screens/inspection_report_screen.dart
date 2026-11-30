@@ -6,6 +6,7 @@ import '../data/auth_service.dart';
 import '../data/safety_repository.dart';
 import '../models/car.dart';
 import '../models/complaint.dart';
+import '../models/inspection_overview.dart';
 import '../models/inspection_panel.dart';
 import '../models/inspection_verdict.dart';
 import '../models/order.dart';
@@ -208,17 +209,53 @@ class _InspectionReportScreenState extends State<InspectionReportScreen> {
     final panels = store.panels;
     final defective = defectivePanels(panels);
 
+    final summary = store.summaryAudio;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 6, 22, 22),
       children: [
+        // обложка: машина целиком — сначала, до вердикта и оценок
+        if (!store.overview.isEmpty) ...[
+          _OverviewBlock(overview: store.overview),
+          const SizedBox(height: 22),
+        ],
         if (widget.verdict case final verdict?) ...[
           const SectionHead('Итог осмотра'),
           InspectionVerdictBox(
             verdict: verdict,
             comment: widget.verdictComment,
           ),
-          const SizedBox(height: 22),
         ],
+        // голосовой итог исполнителя — рядом с вердиктом
+        if (summary != null) ...[
+          if (widget.verdict == null) const SectionHead('Итог осмотра'),
+          const SizedBox(height: 10),
+          Container(
+            key: const ValueKey('report-summary-audio'),
+            padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
+            decoration: BoxDecoration(
+              color: context.colors.bg1,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Итог голосом · ${formatAudioTime(Duration(seconds: summary.seconds))}',
+                  style: TextStyle(fontSize: 12, color: context.colors.text2),
+                ),
+                const SizedBox(height: 8),
+                AudioNotePlayer(
+                  url: summary.url,
+                  seconds: summary.seconds,
+                  seed: 'summary',
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (widget.verdict != null || summary != null)
+          const SizedBox(height: 22),
         ReportScoreCard(panels: panels),
         const SizedBox(height: 12),
         ReportStats(panels: panels),
@@ -265,6 +302,106 @@ class _InspectionReportScreenState extends State<InspectionReportScreen> {
           embedded: true,
           forCustomer: true,
         ),
+      ],
+    );
+  }
+}
+
+/// Общий вид машины: обложка (спереди) крупно и лента остальных фото; тап —
+/// на весь экран с подписями ракурсов.
+class _OverviewBlock extends StatelessWidget {
+  const _OverviewBlock({required this.overview});
+
+  final InspectionOverview overview;
+
+  void _open(BuildContext context, int index) {
+    final photos = overview.photos;
+    openPhotoGallery(
+      context,
+      [for (final p in photos) p.url],
+      thumbUrls: [for (final p in photos) p.thumbUrl],
+      captions: [
+        for (final p in photos)
+          [
+            p.slot?.label ?? 'Дополнительно',
+            ?photoSourceCaption(p),
+          ].join(' · '),
+      ],
+      initialIndex: index,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = overview.photos;
+    final cover = overview.cover!;
+    final rest = [
+      for (final (i, p) in photos.indexed)
+        if (!identical(p, cover)) (i, p),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHead('Общий вид', extra: '${photos.length} фото'),
+        GestureDetector(
+          key: const ValueKey('report-cover'),
+          onTap: () => _open(context, photos.indexOf(cover)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    cover.thumbUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: context.colors.bg1,
+                      child: Icon(
+                        Icons.broken_image_outlined,
+                        color: context.colors.text3,
+                      ),
+                    ),
+                  ),
+                  PhotoSourceBadge(photo: cover),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (rest.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 64,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (i, p) in rest)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () => _open(context, i),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: Image.network(
+                            p.thumbUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => ColoredBox(
+                              color: context.colors.bg1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

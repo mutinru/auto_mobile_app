@@ -1,7 +1,9 @@
 import '../models/car.dart';
 import '../models/defect_def.dart';
+import '../models/inspection_overview.dart';
 import '../models/inspection_panel.dart';
 import '../models/not_checked_reason.dart';
+import '../models/photo_slot.dart';
 import '../models/panel_condition.dart';
 import '../models/panel_status.dart';
 import 'inspection_repository.dart';
@@ -118,6 +120,10 @@ class MockInspectionRepository implements InspectionRepository {
   /// id следующего снимка — как автоинкремент photos на бекенде.
   int _nextPhotoId = 1;
 
+  /// Общий вид и голосовой итог — медиа осмотра, не пункты.
+  final InspectionOverview _overview = InspectionOverview();
+  SummaryAudio? _summary;
+
   List<InspectionPanel> get _loadedPanels => _panels ??= [
     for (final p in _blank ? _buildPanels().map(_unrated) : _buildPanels())
       _withMissing(p),
@@ -168,7 +174,13 @@ class MockInspectionRepository implements InspectionRepository {
       customerMileageKm: 120000,
       mileageMismatch: true,
     );
-    return (car: car, panels: _loadedPanels, offline: false);
+    return (
+      car: car,
+      panels: _loadedPanels,
+      overview: _overview.copy(),
+      summaryAudio: _summary,
+      offline: false,
+    );
   }
 
   @override
@@ -354,6 +366,60 @@ class MockInspectionRepository implements InspectionRepository {
     ),
   ];
 
+  /// Ключ повтора уникален в осмотре — как индекс (inspection_id, client_id).
+  bool _known(String? clientId) =>
+      clientId != null &&
+      [
+        ..._loadedPanels.expand((p) => p.photos),
+        ..._overview.photos,
+      ].any((p) => p.clientId == clientId);
+
+  @override
+  Future<InspectionOverview> uploadOverviewPhoto(
+    String filePath, {
+    PhotoSlot? slot,
+    String? clientId,
+    PhotoSource source = PhotoSource.camera,
+    String? takenAt,
+    bool prepared = false,
+  }) async {
+    if (_known(clientId)) return _overview.copy();
+    if (slot == null && !_overview.canAddExtra) {
+      throw StateError('Дополнительных фото общего вида уже 4');
+    }
+    final id = _nextPhotoId++;
+    _overview.add(
+      PanelPhoto(
+        id: id,
+        url: 'http://localhost/mock/photo/$id.jpg',
+        thumbUrl: 'http://localhost/mock/photo/$id.thumb.jpg',
+        clientId: clientId,
+        source: source,
+        takenAt: source == PhotoSource.gallery ? takenAt : null,
+        slot: slot,
+      ),
+    );
+    return _overview.copy();
+  }
+
+  @override
+  Future<InspectionOverview> deleteOverviewPhoto(int photoId) async {
+    _overview.photos.removeWhere((p) => p.id == photoId);
+    return _overview.copy();
+  }
+
+  @override
+  Future<SummaryAudio> uploadSummaryAudio(
+    String filePath,
+    int durationSeconds,
+  ) async => _summary = SummaryAudio(
+    url: 'http://localhost/mock/summary.m4a',
+    seconds: durationSeconds,
+  );
+
+  @override
+  Future<void> deleteSummaryAudio() async => _summary = null;
+
   @override
   Future<InspectionPanel> uploadPhoto(
     String panelId,
@@ -361,10 +427,11 @@ class MockInspectionRepository implements InspectionRepository {
     String? clientId,
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
+    bool prepared = false,
   }) async {
     final panel = _loadedPanels.firstWhere((p) => p.id == panelId);
     // повтор с тем же ключом — как сервер: второе фото не создаётся
-    if (clientId != null && panel.photos.any((p) => p.clientId == clientId)) {
+    if (_known(clientId)) {
       return _withMissing(panel);
     }
     final id = _nextPhotoId++;

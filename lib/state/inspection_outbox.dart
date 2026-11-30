@@ -9,9 +9,13 @@ import 'package:path_provider/path_provider.dart';
 import '../data/api_exception.dart';
 import '../data/inspection_cache.dart';
 import '../data/inspection_repository.dart';
+import 'dart:ui' show Rect;
+
+import '../models/inspection_overview.dart';
 import '../models/inspection_panel.dart';
 import '../models/not_checked_reason.dart';
 import '../models/panel_condition.dart';
+import '../models/photo_slot.dart';
 import '../util/client_id.dart';
 import '../widgets/api_error.dart';
 import 'inspection_op.dart';
@@ -42,10 +46,23 @@ class PanelConfirmed extends OutboxEvent {
   final InspectionPanel panel;
 }
 
-/// Сервер отказал (403, 422…): действие снято, деталь надо перечитать.
+/// Сервер принял снимок общего вида и вернул общий вид целиком.
+class OverviewConfirmed extends OutboxEvent {
+  const OverviewConfirmed(this.overview);
+  final InspectionOverview overview;
+}
+
+/// Сервер принял голосовой итог (null — удалён).
+class SummaryConfirmed extends OutboxEvent {
+  const SummaryConfirmed(this.audio);
+  final SummaryAudio? audio;
+}
+
+/// Сервер отказал (403, 422…): действие снято, осмотр надо перечитать.
+/// [panelId] null — медиа самого осмотра (общий вид, итог).
 class OpRejected extends OutboxEvent {
   const OpRejected(this.panelId, this.message);
-  final String panelId;
+  final String? panelId;
   final String message;
 }
 
@@ -110,6 +127,10 @@ class InspectionOutbox extends ChangeNotifier {
 
   List<InspectionOp> get pending => List.unmodifiable(_ops);
   int get pendingCount => _ops.length;
+
+  /// Черновики снимков: ждут «Скрыть номер» → «Загрузить» и не уходят.
+  List<AddPhotoOp> get drafts =>
+      _ops.whereType<AddPhotoOp>().where((op) => op.draft).toList();
 
   Timer? _retry;
   int _failures = 0;
@@ -284,11 +305,17 @@ class InspectionOutbox extends ChangeNotifier {
     );
   }
 
-  Future<void> addPhoto(
-    String panelId,
+  /// Снимок пункта или, без [panelId], общего вида ([slot] — ракурс).
+  /// [draft] — черновик: ждёт проверки номера и не уходит. Возвращает ключ
+  /// снимка (`client_id`) — по нему черновик находят и выпускают.
+  Future<String> addPhoto(
+    String? panelId,
     String path, {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
+    PhotoSlot? slot,
+    bool draft = false,
+    bool prepared = false,
   }) async {
     await ready;
     final clientId = newClientId();
@@ -301,12 +328,55 @@ class InspectionOutbox extends ChangeNotifier {
         path: kept,
         source: source,
         takenAt: takenAt,
+        slot: slot,
+        draft: draft,
+        prepared: prepared,
       ),
     );
+    return clientId;
+  }
+
+  /// Неотправленный снимок по ключу (черновик или ждущий сети); null — уже
+  /// на сервере или удалён.
+  AddPhotoOp? queuedPhoto(String clientId) => _ops
+      .whereType<AddPhotoOp>()
+      .where((op) => op.clientId == clientId)
+      .firstOrNull;
+
+  /// Подменить неотправленный снимок: закрашенный файл ([maskedPath],
+  /// уже сжат) — исходник с номером стирается с телефона; [release] —
+  /// снять пометку черновика («Загрузить»). [plateBoxes] — рамки, чтобы
+  /// черновик открылся с ними же. false — снимок уже уходит или ушёл.
+  Future<bool> updateQueuedPhoto(
+    String clientId, {
+    String? maskedPath,
+    bool release = false,
+    List<Rect>? plateBoxes,
+  }) async {
+    await ready;
+    final i = _ops.indexWhere(
+      (op) => op is AddPhotoOp && op.clientId == clientId,
+    );
+    if (i == -1 || !_removable(_ops[i])) return false;
+    final op = _ops[i] as AddPhotoOp;
+    String? kept;
+    if (maskedPath != null) {
+      kept = await _keep(maskedPath, '${clientId}_masked');
+    }
+    _ops[i] = op.copyWith(
+      path: kept,
+      prepared: kept != null ? true : null,
+      draft: release ? false : null,
+      plateBoxes: plateBoxes,
+    );
+    if (kept != null && kept != op.path) await _drop(op.path);
+    await _save();
+    notifyListeners();
+    return true;
   }
 
   /// Удалить снимок. Ещё не отправленный — просто убрать из очереди.
-  Future<void> deletePhoto(String panelId, PanelPhoto photo) async {
+  Future<void> deletePhoto(String? panelId, PanelPhoto photo) async {
     await ready;
     final clientId = photo.clientId;
     if (photo.isPending && clientId != null) {
@@ -330,20 +400,21 @@ class InspectionOutbox extends ChangeNotifier {
     );
   }
 
-  Future<void> setAudio(String panelId, String path, int seconds) async {
+  /// Голосовая заметка пункта или, без [panelId], голосовой итог.
+  Future<void> setAudio(String? panelId, String path, int seconds) async {
     await ready;
     await _removeWhere(
       (op) =>
           (op is SetAudioOp || op is DeleteAudioOp) && op.panelId == panelId,
     );
-    final kept = await _keep(path, 'audio_${panelId}_$_nextId');
+    final kept = await _keep(path, 'audio_${panelId ?? 'summary'}_$_nextId');
     await _push(
       (id) =>
           SetAudioOp(id: id, panelId: panelId, path: kept, seconds: seconds),
     );
   }
 
-  Future<void> deleteAudio(String panelId) async {
+  Future<void> deleteAudio(String? panelId) async {
     await ready;
     await _removeWhere(
       (op) =>
@@ -374,18 +445,18 @@ class InspectionOutbox extends ChangeNotifier {
     }
 
     _setState(OutboxState.sending);
-    while (_ops.isNotEmpty) {
-      final op = _ops.first;
+    while (true) {
+      // черновики (номер не проверен) ждут «Загрузить» — их обходим
+      final op = _ops.where((o) => !o.held).firstOrNull;
+      if (op == null) break;
       _inFlight = op.id;
       final outcome = await _send(op);
       _inFlight = null;
       switch (outcome) {
-        case _Done(:final panel):
+        case _Done(:final event):
           _failures = 0;
           await _finish(op);
-          _events.add(
-            panel == null ? const RefreshNeeded() : PanelConfirmed(panel),
-          );
+          _events.add(event);
         case _Rejected(:final message):
           _failures = 0;
           await _finish(op);
@@ -414,62 +485,86 @@ class InspectionOutbox extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Отправить действие; событие — что сервер вернул (деталь, общий вид,
+  /// итог).
   Future<_Outcome> _send(InspectionOp op) async {
     try {
-      final panel = switch (op) {
-        SetConditionOp(:final panelId, :final condition) =>
-          await _repository.updateCondition(panelId, condition),
-        SetNotCheckedOp(:final panelId, :final reason, :final comment) =>
-          await _repository.markNotChecked(panelId, reason, comment),
-        SetDefectOp(:final panelId, :final defectId, :final on) =>
-          await _repository.setDefect(panelId, defectId, on: on),
-        AddPhotoOp(
-          :final panelId,
-          :final path,
-          :final clientId,
-          :final source,
-          :final takenAt,
-        ) =>
-          await _uploadPhoto(panelId, path, clientId, source, takenAt),
-        DeletePhotoOp(:final photoId, :final clientId) => await _deletePhoto(
-          photoId ?? _uploaded[clientId],
+      final event = switch (op) {
+        SetConditionOp(:final panelId, :final condition) => PanelConfirmed(
+          await _repository.updateCondition(panelId!, condition),
         ),
-        SetAudioOp(:final panelId, :final path, :final seconds) =>
-          await _repository.uploadAudioNote(panelId, path, seconds),
-        DeleteAudioOp(:final panelId) => await _repository.deleteAudioNote(
-          panelId,
+        SetNotCheckedOp(:final panelId, :final reason, :final comment) =>
+          PanelConfirmed(
+            await _repository.markNotChecked(panelId!, reason, comment),
+          ),
+        SetDefectOp(:final panelId, :final defectId, :final on) =>
+          PanelConfirmed(
+            await _repository.setDefect(panelId!, defectId, on: on),
+          ),
+        AddPhotoOp() => await _uploadPhoto(op),
+        DeletePhotoOp(:final panelId, :final photoId, :final clientId) =>
+          await _deletePhoto(panelId, photoId ?? _uploaded[clientId]),
+        SetAudioOp(:final panelId?, :final path, :final seconds) =>
+          PanelConfirmed(
+            await _repository.uploadAudioNote(panelId, path, seconds),
+          ),
+        SetAudioOp(:final path, :final seconds) => SummaryConfirmed(
+          await _repository.uploadSummaryAudio(path, seconds),
+        ),
+        DeleteAudioOp(:final panelId?) => PanelConfirmed(
+          await _repository.deleteAudioNote(panelId),
+        ),
+        DeleteAudioOp() => await _repository.deleteSummaryAudio().then(
+          (_) => const SummaryConfirmed(null),
         ),
       };
-      return _Done(panel);
+      return _Done(event);
     } catch (e) {
       return _classify(op, e);
     }
   }
 
-  Future<InspectionPanel> _uploadPhoto(
-    String panelId,
-    String path,
-    String clientId,
-    PhotoSource source,
-    String? takenAt,
-  ) async {
-    final panel = await _repository.uploadPhoto(
-      panelId,
-      path,
-      clientId: clientId,
-      source: source,
-      takenAt: takenAt,
-    );
-    for (final p in panel.photos) {
-      if (p.clientId == clientId) _uploaded[clientId] = p.id;
+  Future<OutboxEvent> _uploadPhoto(AddPhotoOp op) async {
+    final panelId = op.panelId;
+    final List<PanelPhoto> photos;
+    final OutboxEvent event;
+    if (panelId != null) {
+      final panel = await _repository.uploadPhoto(
+        panelId,
+        op.path,
+        clientId: op.clientId,
+        source: op.source,
+        takenAt: op.takenAt,
+        prepared: op.prepared,
+      );
+      photos = panel.photos;
+      event = PanelConfirmed(panel);
+    } else {
+      final overview = await _repository.uploadOverviewPhoto(
+        op.path,
+        slot: op.slot,
+        clientId: op.clientId,
+        source: op.source,
+        takenAt: op.takenAt,
+        prepared: op.prepared,
+      );
+      photos = overview.photos;
+      event = OverviewConfirmed(overview);
     }
-    return panel;
+    for (final p in photos) {
+      if (p.clientId == op.clientId) _uploaded[op.clientId] = p.id;
+    }
+    return event;
   }
 
   /// Снимок не узнали (ответ загрузки потерялся) — удалять нечего, стор
   /// перечитает осмотр.
-  Future<InspectionPanel?> _deletePhoto(int? photoId) async =>
-      photoId == null ? null : await _repository.deletePhoto(photoId);
+  Future<OutboxEvent> _deletePhoto(String? panelId, int? photoId) async {
+    if (photoId == null) return const RefreshNeeded();
+    return panelId == null
+        ? OverviewConfirmed(await _repository.deleteOverviewPhoto(photoId))
+        : PanelConfirmed(await _repository.deletePhoto(photoId));
+  }
 
   _Outcome _classify(InspectionOp op, Object e) {
     if (isNetworkError(e)) return const _Retry();
@@ -485,7 +580,7 @@ class InspectionOutbox extends ChangeNotifier {
       }
       // удалять уже нечего — цель достигнута
       if (status == 404 && (op is DeletePhotoOp || op is DeleteAudioOp)) {
-        return const _Done(null);
+        return const _Done(RefreshNeeded());
       }
       return _Rejected(apiErrorText(e));
     }
@@ -508,8 +603,8 @@ sealed class _Outcome {
 }
 
 class _Done extends _Outcome {
-  const _Done(this.panel);
-  final InspectionPanel? panel;
+  const _Done(this.event);
+  final OutboxEvent event;
 }
 
 class _Rejected extends _Outcome {

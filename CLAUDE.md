@@ -74,7 +74,8 @@ $ADB -s emulator-5554 exec-out screencap -p > shot.png
 4. **Энамы Dart и PHP — ручные зеркала.** Пара живёт в репозитории бекенда
    (`CodeChannel` ↔ `App\Sms\CodeChannel`, остальные ↔ `App\Enums\*`, в том
    числе `ConversationType` и `ChatRole` чата, `NotificationType` ленты,
-   `VinKind`, `PanelStatus` (с `notChecked`) и `NotCheckedReason`; `PushProvider` ↔ `App\Push\PushProvider`).
+   `VinKind`, `PanelStatus` (с `notChecked`), `NotCheckedReason` и
+   `PhotoSlot` (ракурс общего вида); `PushProvider` ↔ `App\Push\PushProvider`).
    Меняя энам здесь, скажи пользователю: парная правка сама себя не сделает.
    Так же зеркалится лимит фото на деталь: `InspectionPanel.maxPhotos` ↔
    `Photo::MAX_PER_PANEL`, срок осмотра `maxInspectionDaysAhead` ↔
@@ -268,7 +269,19 @@ README перечисляет ограничения приложения; зд�
   — из `InspectionOutboxes.instance.forInspection(id)`: она переживает экран и
   перезапуск; без неё — в памяти (тесты). Новое действие осмотра — новый
   `InspectionOp` (JSON, `applyPending`, исход в `_send`), не прямой вызов
-  репозитория. Повтор загрузки фото — только с `clientId` (сервер не создаст
+  репозитория. Медиа самого осмотра — как на сервере: действие без пункта
+  (`panelId == null`) — фото общего вида (`InspectionOverview`, ракурс
+  `PhotoSlot`) или голосовой итог (`SummaryAudio`), поверх —
+  `applyPendingOverview`/`applyPendingSummary`. Это не пункты: в схему,
+  список и счётчики их не добавляй.
+  **Номер на фото** — только экран «Скрыть номер» (`PlateMaskScreen`,
+  инструменты — `PlateTools`, подменяются в тестах). Кадры, где номер
+  ждут, — одно правило `expectsPlate()` (бамперы, общий вид спереди и
+  сзади): такой снимок ложится черновиком (`AddPhotoOp.draft`) и не уходит,
+  пока исполнитель не нажмёт «Загрузить»; «Номера в кадре нет» только
+  снимает рамки. Закрашивается сжатая копия, она и уходит
+  (`prepared` — не пережимать). Черновики держат отчёт (они в очереди) и
+  видны в «Осталось исправить» и сводке. Повтор загрузки фото — только с `clientId` (сервер не создаст
   дубль). Отчёт отправляется только при `canSendReport` (очередь пуста).
   Без сети осмотр открывается из копии (`InspectionCache`, `offline` в снимке);
   выход её стирает, очереди — нет. В виджет-тестах стор с очередью создавай в

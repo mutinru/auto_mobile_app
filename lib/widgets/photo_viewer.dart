@@ -27,6 +27,7 @@ void openPhotoGallery(
   List<String?>? captions,
   int initialIndex = 0,
   Future<void> Function(int index)? onDelete,
+  void Function(int index)? onMaskPlate,
 }) {
   Navigator.of(context).push(
     MaterialPageRoute(
@@ -36,6 +37,7 @@ void openPhotoGallery(
         captions: captions,
         initialIndex: initialIndex,
         onDelete: onDelete,
+        onMaskPlate: onMaskPlate,
       ),
     ),
   );
@@ -51,6 +53,7 @@ class PhotoViewer extends StatefulWidget {
     this.captions,
     this.initialIndex = 0,
     this.onDelete,
+    this.onMaskPlate,
   }) : assert(thumbUrls == null || thumbUrls.length == urls.length);
 
   final List<String> urls;
@@ -64,6 +67,10 @@ class PhotoViewer extends StatefulWidget {
   final List<String?>? captions;
   final int initialIndex;
   final Future<void> Function(int index)? onDelete;
+
+  /// «Скрыть номер» (исполнитель на идущем осмотре): просмотр закрывается,
+  /// открывается экран закрашивания для этого снимка.
+  final void Function(int index)? onMaskPlate;
 
   @override
   State<PhotoViewer> createState() => _PhotoViewerState();
@@ -199,6 +206,22 @@ class _PhotoViewerState extends State<PhotoViewer> {
                       style: const TextStyle(fontSize: 13, color: Colors.white),
                     ),
                   ),
+                ),
+              ),
+            if (widget.onMaskPlate case final onMaskPlate?)
+              Positioned(
+                top: 12,
+                right: widget.onDelete != null ? 66 : 14,
+                child: IconButton(
+                  tooltip: 'Скрыть номер',
+                  onPressed: _deleting
+                      ? null
+                      : () {
+                          Navigator.of(context).pop();
+                          onMaskPlate(_index);
+                        },
+                  icon: const Icon(Icons.blur_on_outlined, size: 18),
+                  style: buttonStyle,
                 ),
               ),
             if (widget.onDelete != null)
