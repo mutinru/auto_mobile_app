@@ -381,14 +381,23 @@ class InspectionStore extends ChangeNotifier {
     ),
   );
 
+  /// Голосовая заметка пункта. Future кончается, когда запись в очереди
+  /// (файл скопирован, сеть не ждём): после этого редактор стирает свою
+  /// запись. Не скопировалась — исключение, редактор скажет об этом.
   Future<void> uploadAudioNote(
     String panelId,
     String filePath,
     int durationSeconds,
-  ) => _queue(
-    (o) => o.setAudio(panelId, filePath, durationSeconds),
-    () => _repository.uploadAudioNote(panelId, filePath, durationSeconds),
-  );
+  ) async {
+    final outbox = _outbox;
+    if (outbox == null) {
+      return _replacePanel(
+        await _repository.uploadAudioNote(panelId, filePath, durationSeconds),
+      );
+    }
+    await outbox.setAudio(panelId, filePath, durationSeconds);
+    unawaited(outbox.flush());
+  }
 
   Future<void> deleteAudioNote(String panelId) => _queue(
     (o) => o.deleteAudio(panelId),
@@ -514,14 +523,19 @@ class InspectionStore extends ChangeNotifier {
     unawaited(outbox.flush());
   }
 
-  /// Голосовой итог — один на осмотр, новый заменяет прежний.
-  Future<void> uploadSummaryAudio(String filePath, int durationSeconds) =>
-      _queueMedia(
-        (o) => o.setAudio(null, filePath, durationSeconds),
-        () => _repository
-            .uploadSummaryAudio(filePath, durationSeconds)
-            .then((audio) => _confirmSummary(audio)),
+  /// Голосовой итог — один на осмотр, новый заменяет прежний. Как
+  /// [uploadAudioNote]: Future — до очереди, не до сервера (раньше редактор
+  /// крутил спиннер, пока не уйдёт вся очередь со снимками).
+  Future<void> uploadSummaryAudio(String filePath, int durationSeconds) async {
+    final outbox = _outbox;
+    if (outbox == null) {
+      return _confirmSummary(
+        await _repository.uploadSummaryAudio(filePath, durationSeconds),
       );
+    }
+    await outbox.setAudio(null, filePath, durationSeconds);
+    unawaited(outbox.flush());
+  }
 
   Future<void> deleteSummaryAudio() => _queueMedia(
     (o) => o.deleteAudio(null),

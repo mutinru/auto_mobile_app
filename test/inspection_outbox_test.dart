@@ -46,7 +46,9 @@ class _Server extends MockInspectionRepository {
     final s = await super.fetchInspection();
     return (
       car: s.car,
-      panels: s.panels,
+      // копии, как от настоящего API: мок правит свои пункты на месте, и
+      // стор иначе увидел бы ответ сервера раньше, чем тот пришёл
+      panels: [for (final p in s.panels) p.copy()],
       overview: s.overview,
       summaryAudio: s.summaryAudio,
       offline: fromCopy,
@@ -109,6 +111,26 @@ class _Server extends MockInspectionRepository {
   Future<InspectionPanel> deletePhoto(int photoId) async {
     await _net('delete photo $photoId');
     return super.deletePhoto(photoId);
+  }
+
+  /// Пока не завершится — загрузка заметки «идёт».
+  Future<void>? audioGate;
+
+  /// Как настоящий multipart: файла нет — FileSystemException.
+  @override
+  Future<InspectionPanel> uploadAudioNote(
+    String panelId,
+    String filePath,
+    int durationSeconds,
+  ) async {
+    await audioGate;
+    await _net('audio $panelId');
+    await File(filePath).length();
+    return (await super.uploadAudioNote(
+      panelId,
+      filePath,
+      durationSeconds,
+    )).copy();
   }
 }
 
@@ -250,6 +272,101 @@ void main() {
       expect(store.panelById(fender).photos, hasLength(1));
     },
   );
+
+  test(
+    'потерянный ответ и перечитанный осмотр: снимок не двоится, пока ждёт повтора',
+    () async {
+      final server = _Server()..loseNextPhotoResponse = true;
+      final outbox = (await registry(server)).forInspection(1);
+      final store = await openStore(server, outbox);
+
+      await store.uploadPhoto(fender, photoFile('d').path);
+      // сервер снимок сохранил, действие ещё в очереди
+      await store.refresh();
+
+      expect(store.pendingCount, 1);
+      expect(store.panelById(fender).photos, hasLength(1));
+    },
+  );
+
+  group('голосовая заметка', () {
+    File recording(String name) =>
+        File('${root.path}/$name.m4a')..writeAsBytesSync(List.filled(64, 1));
+
+    test(
+      'запись в очереди, когда Future кончился: файл диктофона можно стереть',
+      () async {
+        final server = _Server()..offline = true;
+        final outbox = (await registry(server)).forInspection(1);
+        final store = await openStore(server, outbox);
+        final file = recording('note');
+
+        await store.uploadAudioNote(hood, file.path, 12);
+        // так делает редактор сразу после сохранения
+        file.deleteSync();
+
+        final op = outbox.pending.whereType<SetAudioOp>().single;
+        expect(File(op.path).existsSync(), isTrue);
+        expect(store.panelById(hood).audioNoteSeconds, 12);
+
+        server.offline = false;
+        await outbox.flush();
+        expect(server.calls, ['audio $hood']);
+        expect(store.pendingCount, 0);
+        expect(store.panelById(hood).audioNoteUrl, startsWith('http'));
+      },
+    );
+
+    test('сеть не ждём: Future кончается, пока отправка идёт', () async {
+      final server = _Server();
+      final outbox = (await registry(server)).forInspection(1);
+      final store = await openStore(server, outbox);
+      final gate = Completer<void>();
+      server.audioGate = gate.future;
+
+      await store.uploadAudioNote(hood, recording('slow').path, 5);
+      expect(store.pendingCount, 1, reason: 'запрос ещё на сервере');
+
+      gate.complete();
+      await outbox.flush();
+      expect(store.pendingCount, 0);
+    });
+
+    test(
+      'файл не скопировался — исключение, прежняя заметка на месте',
+      () async {
+        final server = _Server()..offline = true;
+        final outbox = (await registry(server)).forInspection(1);
+        final store = await openStore(server, outbox);
+        await store.uploadAudioNote(hood, recording('first').path, 8);
+
+        await expectLater(
+          store.uploadAudioNote(hood, '${root.path}/нет.m4a', 3),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        expect(outbox.pending.whereType<SetAudioOp>().single.seconds, 8);
+        expect(store.panelById(hood).audioNoteSeconds, 8);
+      },
+    );
+
+    test('ответ сервера без промежутка: заметка не пропадает', () async {
+      final server = _Server();
+      final outbox = (await registry(server)).forInspection(1);
+      final store = await openStore(server, outbox);
+      final seen = <int?>[];
+      store.addListener(
+        () => seen.add(store.panelById(hood).audioNoteSeconds),
+      );
+
+      await store.uploadAudioNote(hood, recording('live').path, 9);
+      await outbox.flush();
+
+      expect(store.panelById(hood).audioNoteUrl, startsWith('http'));
+      expect(seen, isNotEmpty);
+      expect(seen, everyElement(9));
+    });
+  });
 
   test(
     'отказ сервера: действие снято, деталь перечитана, причина — снекбару',

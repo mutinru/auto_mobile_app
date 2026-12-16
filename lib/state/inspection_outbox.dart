@@ -106,7 +106,9 @@ class InspectionOutbox extends ChangeNotifier {
   /// Очередь поднята с диска.
   late final Future<void> ready;
 
-  final _events = StreamController<OutboxEvent>.broadcast();
+  /// Синхронно: стор применяет ответ сервера, пока действие ещё в очереди
+  /// ([_run]), — экран не видит промежутка «действие снято, ответа нет».
+  final _events = StreamController<OutboxEvent>.broadcast(sync: true);
   Stream<OutboxEvent> get events => _events.stream;
 
   List<InspectionOp> _ops = [];
@@ -204,15 +206,24 @@ class InspectionOutbox extends ChangeNotifier {
   }
 
   /// Файл снимка или записи — в папку очереди: временные файлы камеры и
-  /// диктофона система может стереть до отправки.
-  Future<String> _keep(String path, String name) async {
+  /// диктофона система может стереть до отправки. Не скопировался —
+  /// исключение. Без диска (тесты, мок) — исходный путь.
+  Future<String> _copyIn(String path, String name) async {
     final media = _media;
     if (media == null) return path;
+    await media.create(recursive: true);
+    final dot = path.lastIndexOf('.');
+    final ext = dot > path.lastIndexOf('/') ? path.substring(dot) : '';
+    return (await File(path).copy('${media.path}/$name$ext')).path;
+  }
+
+  /// [_copyIn] для снимков: не скопировался — уходит исходник. Его не
+  /// стирает никто, кроме системы (кеш пикера), поэтому это лучше, чем
+  /// потерять кадр. Запись так нельзя: редактор удаляет её сразу
+  /// ([setAudio]).
+  Future<String> _keep(String path, String name) async {
     try {
-      await media.create(recursive: true);
-      final dot = path.lastIndexOf('.');
-      final ext = dot > path.lastIndexOf('/') ? path.substring(dot) : '';
-      return (await File(path).copy('${media.path}/$name$ext')).path;
+      return await _copyIn(path, name);
     } catch (e) {
       debugPrint('Файл не скопирован в очередь: $e');
       return path;
@@ -400,14 +411,22 @@ class InspectionOutbox extends ChangeNotifier {
     );
   }
 
-  /// Голосовая заметка пункта или, без [panelId], голосовой итог.
+  /// Голосовая заметка пункта или, без [panelId], голосовой итог. Future
+  /// кончается, когда запись скопирована в очередь: после этого вызывающий
+  /// может стереть свой файл. Не скопировалась — исключение, а прежняя
+  /// заметка остаётся (раньше в очередь молча ложился путь к файлу, который
+  /// редактор тут же удалял, — заметка пропадала).
   Future<void> setAudio(String? panelId, String path, int seconds) async {
     await ready;
+    // имя уникально: две записи подряд не перезапишут друг друга
+    final kept = await _copyIn(
+      path,
+      'audio_${panelId ?? 'summary'}_${newClientId()}',
+    );
     await _removeWhere(
       (op) =>
           (op is SetAudioOp || op is DeleteAudioOp) && op.panelId == panelId,
     );
-    final kept = await _keep(path, 'audio_${panelId ?? 'summary'}_$_nextId');
     await _push(
       (id) =>
           SetAudioOp(id: id, panelId: panelId, path: kept, seconds: seconds),
@@ -455,8 +474,11 @@ class InspectionOutbox extends ChangeNotifier {
       switch (outcome) {
         case _Done(:final event):
           _failures = 0;
-          await _finish(op);
+          // сначала ответ сервера, потом снять действие и стереть его файл:
+          // иначе на миг виден прежний пункт (заметка пропадает), а
+          // играющая запись теряет файл до того, как придёт ссылка
           _events.add(event);
+          await _finish(op);
         case _Rejected(:final message):
           _failures = 0;
           await _finish(op);

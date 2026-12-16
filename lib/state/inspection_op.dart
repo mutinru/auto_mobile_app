@@ -327,7 +327,10 @@ void _apply(InspectionPanel panel, InspectionOp op) {
       panel.applyNotChecked(reason, comment);
     case SetDefectOp(:final label, :final on):
       panel.setDefect(label, on: on);
-    case AddPhotoOp():
+    case AddPhotoOp(:final clientId):
+      // сервер уже вернул этот снимок (ответ пришёл раньше, чем действие
+      // снято, или потерялся и осмотр перечитан) — второй плитки не нужно
+      if (panel.photos.any((p) => p.clientId == clientId)) return;
       panel.photos.add(op.pendingPhoto);
       panel.photoCount = panel.photos.length;
     case DeletePhotoOp(:final photoId, :final clientId):
@@ -385,7 +388,9 @@ InspectionOverview applyPendingOverview(
   final view = confirmed.copy();
   for (final op in ops) {
     switch (op) {
-      case AddPhotoOp():
+      case AddPhotoOp(:final clientId):
+        // уже на сервере — как в [applyPending]
+        if (view.photos.any((p) => p.clientId == clientId)) continue;
         view.add(op.pendingPhoto);
       case DeletePhotoOp(:final photoId, :final clientId):
         view.photos.removeWhere(

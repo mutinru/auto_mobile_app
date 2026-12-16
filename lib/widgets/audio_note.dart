@@ -152,7 +152,10 @@ class _AudioNotePlayerState extends State<AudioNotePlayer> {
 }
 
 /// Секция «Голосовая заметка» на экране детали: запись, перезапись, удаление
-/// и прослушивание. Колбэки сами показывают ошибки сервера и не бросают.
+/// и прослушивание. [onRecorded] кончается, когда запись сохранена у себя
+/// (очередь осмотра скопировала файл), — после этого виджет стирает свой
+/// файл; исключение — «Не удалось сохранить запись». Ошибки сервера
+/// колбэки показывают сами.
 ///
 /// Экран даёт виджету ключ по коду детали: переход к следующей детали
 /// пересоздаёт состояние, и незаконченная запись отменяется в [dispose].
@@ -263,7 +266,12 @@ class _AudioNoteEditorState extends State<AudioNoteEditor> {
         if (mounted) _snack('Слишком коротко — запишите хотя бы секунду');
         return;
       }
-      await widget.onRecorded(path, seconds.round());
+      try {
+        await widget.onRecorded(path, seconds.round());
+      } catch (e) {
+        debugPrint('Заметка не сохранена: $e');
+        if (mounted) _snack('Не удалось сохранить запись — запишите ещё раз');
+      }
     } finally {
       if (path != null) {
         File(path).delete().ignore();
@@ -294,8 +302,11 @@ class _AudioNoteEditorState extends State<AudioNoteEditor> {
     _stopTicking();
     final recorder = _recorder;
     if (recorder != null) {
-      // ушли с детали посреди записи — запись не отправляем
-      recorder.cancel().whenComplete(recorder.dispose).ignore();
+      // ушли с детали посреди записи — запись не отправляем; законченную
+      // не трогаем: её, может быть, ещё копирует очередь
+      (_recording ? recorder.cancel() : Future<void>.value())
+          .whenComplete(recorder.dispose)
+          .ignore();
     }
     super.dispose();
   }

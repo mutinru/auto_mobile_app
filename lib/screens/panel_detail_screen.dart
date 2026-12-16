@@ -465,9 +465,12 @@ class _PanelDetailScreenState extends State<PanelDetailScreen> {
                         url: panel.audioNoteUrl,
                         seconds: panel.audioNoteSeconds,
                         readOnly: store.readOnly,
-                        onRecorded: (path, seconds) => _mutate(
-                          () => store.uploadAudioNote(_panelId, path, seconds),
-                        ),
+                        // ждём только очередь (копию файла), не сеть:
+                        // редактор сотрёт запись, когда она сохранена.
+                        // Пункт — этой сборки, не _panelId: «Дальше» между
+                        // «Стоп» и сохранением не унесёт запись на соседний
+                        onRecorded: (path, seconds) =>
+                            store.uploadAudioNote(panel.id, path, seconds),
                         onDelete: () =>
                             _mutate(() => store.deleteAudioNote(_panelId)),
                       ),
