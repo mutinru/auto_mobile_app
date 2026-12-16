@@ -382,8 +382,14 @@ class MockInspectionRepository implements InspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   }) async {
     if (_known(clientId)) return _overview.copy();
+    final i = _overview.photos.indexWhere((p) => p.id == replaces);
+    if (i != -1) {
+      _overview.photos[i] = _replacement(_overview.photos[i], clientId);
+      return _overview.copy();
+    }
     if (slot == null && !_overview.canAddExtra) {
       throw StateError('Дополнительных фото общего вида уже 4');
     }
@@ -400,6 +406,22 @@ class MockInspectionRepository implements InspectionRepository {
       ),
     );
     return _overview.copy();
+  }
+
+  /// Замена, как на сервере: на месте прежнего, с его ракурсом, источником
+  /// и датой.
+  PanelPhoto _replacement(PanelPhoto old, String? clientId) {
+    final id = _nextPhotoId++;
+    return PanelPhoto(
+      id: id,
+      url: 'http://localhost/mock/photo/$id.jpg',
+      thumbUrl: 'http://localhost/mock/photo/$id.thumb.jpg',
+      clientId: clientId,
+      source: old.source,
+      takenAt: old.takenAt,
+      takenBeforeStart: old.takenBeforeStart,
+      slot: old.slot,
+    );
   }
 
   @override
@@ -428,10 +450,16 @@ class MockInspectionRepository implements InspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   }) async {
     final panel = _loadedPanels.firstWhere((p) => p.id == panelId);
     // повтор с тем же ключом — как сервер: второе фото не создаётся
     if (_known(clientId)) {
+      return _withMissing(panel);
+    }
+    final i = panel.photos.indexWhere((p) => p.id == replaces);
+    if (i != -1) {
+      panel.photos[i] = _replacement(panel.photos[i], clientId);
       return _withMissing(panel);
     }
     final id = _nextPhotoId++;

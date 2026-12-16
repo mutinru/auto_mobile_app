@@ -40,6 +40,7 @@ class _Flaky extends MockInspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   }) async {
     _net();
     return super.uploadPhoto(
@@ -48,6 +49,7 @@ class _Flaky extends MockInspectionRepository {
       clientId: clientId,
       source: source,
       takenAt: takenAt,
+      replaces: replaces,
     );
   }
 }

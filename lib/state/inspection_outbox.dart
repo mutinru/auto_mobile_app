@@ -327,6 +327,8 @@ class InspectionOutbox extends ChangeNotifier {
     PhotoSlot? slot,
     bool draft = false,
     bool prepared = false,
+    int? replacesPhotoId,
+    String? replacesClientId,
   }) async {
     await ready;
     final clientId = newClientId();
@@ -342,6 +344,8 @@ class InspectionOutbox extends ChangeNotifier {
         slot: slot,
         draft: draft,
         prepared: prepared,
+        replacesPhotoId: replacesPhotoId,
+        replacesClientId: replacesClientId,
       ),
     );
     return clientId;
@@ -372,7 +376,9 @@ class InspectionOutbox extends ChangeNotifier {
     final op = _ops[i] as AddPhotoOp;
     String? kept;
     if (maskedPath != null) {
-      kept = await _keep(maskedPath, '${clientId}_masked');
+      // имя каждый раз новое: экран кеширует картинку по пути, и под старым
+      // именем плитка показала бы прежний кадр — с номером
+      kept = await _keep(maskedPath, '${clientId}_${newClientId()}');
     }
     _ops[i] = op.copyWith(
       path: kept,
@@ -548,6 +554,9 @@ class InspectionOutbox extends ChangeNotifier {
 
   Future<OutboxEvent> _uploadPhoto(AddPhotoOp op) async {
     final panelId = op.panelId;
+    // заменяемый снимок ушёл из очереди раньше — его id уже известен; не
+    // узнали (ответ потерялся) — копия ляжет рядом, исходник не тронут
+    final replaces = op.replacesPhotoId ?? _uploaded[op.replacesClientId];
     final List<PanelPhoto> photos;
     final OutboxEvent event;
     if (panelId != null) {
@@ -558,6 +567,7 @@ class InspectionOutbox extends ChangeNotifier {
         source: op.source,
         takenAt: op.takenAt,
         prepared: op.prepared,
+        replaces: replaces,
       );
       photos = panel.photos;
       event = PanelConfirmed(panel);
@@ -569,6 +579,7 @@ class InspectionOutbox extends ChangeNotifier {
         source: op.source,
         takenAt: op.takenAt,
         prepared: op.prepared,
+        replaces: replaces,
       );
       photos = overview.photos;
       event = OverviewConfirmed(overview);

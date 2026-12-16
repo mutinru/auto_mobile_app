@@ -54,7 +54,8 @@ abstract class InspectionRepository {
   /// Загрузить снимок детали (multipart). Возвращает обновлённую деталь.
   /// [clientId] — ключ повтора: сервер не создаст второе фото с тем же.
   /// [prepared] — файл уже сжат (и номер на нём закрашен): второй раз не
-  /// пережимать.
+  /// пережимать. [replaces] — id снимка, который этот заменяет (закрашенный
+  /// номер): сервер ставит его на место прежнего, без проверки лимита.
   Future<InspectionPanel> uploadPhoto(
     String panelId,
     String filePath, {
@@ -62,10 +63,12 @@ abstract class InspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   });
 
   /// Снимок общего вида машины: с [slot] — ракурс (заменяет прежний), без —
-  /// дополнительное фото. Возвращает общий вид целиком.
+  /// дополнительное фото. Возвращает общий вид целиком. [replaces] — как у
+  /// [uploadPhoto].
   Future<InspectionOverview> uploadOverviewPhoto(
     String filePath, {
     PhotoSlot? slot,
@@ -73,6 +76,7 @@ abstract class InspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   });
 
   Future<InspectionOverview> deleteOverviewPhoto(int photoId);

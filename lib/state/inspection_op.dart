@@ -66,6 +66,8 @@ sealed class InspectionOp {
           for (final b in (j['plate_boxes'] as List? ?? const []))
             _rect(b as List),
         ],
+        replacesPhotoId: j['replaces_photo_id'] as int?,
+        replacesClientId: j['replaces_client_id'] as String?,
       ),
       'delete_photo' => DeletePhotoOp(
         id: id,
@@ -160,6 +162,8 @@ class SetDefectOp extends InspectionOp {
 
 /// Загрузка снимка: [clientId] — ключ повтора на сервере (`client_id`).
 /// Без пункта — фото общего вида ([slot] — ракурс или дополнительное).
+/// С [replacesPhotoId]/[replacesClientId] — замена снимка закрашенной копией
+/// одним действием (`replaces` на сервере), а не «загрузить + удалить».
 class AddPhotoOp extends InspectionOp {
   const AddPhotoOp({
     required super.id,
@@ -172,7 +176,9 @@ class AddPhotoOp extends InspectionOp {
     this.draft = false,
     this.prepared = false,
     this.plateBoxes = const [],
-  });
+    this.replacesPhotoId,
+    this.replacesClientId,
+  }) : assert(replacesPhotoId == null || replacesClientId == null);
 
   final String clientId;
   final String path;
@@ -194,6 +200,19 @@ class AddPhotoOp extends InspectionOp {
   /// Рамки номера в долях кадра (0…1) — экран «Номер на фото» вернёт их,
   /// если черновик открыть снова.
   final List<Rect> plateBoxes;
+
+  /// Какой снимок заменяет: серверный id или, пока тот сам в очереди и id
+  /// не известен, его ключ (id найдётся при отправке, как у удаления).
+  final int? replacesPhotoId;
+  final String? replacesClientId;
+
+  /// Замена: копия встаёт на место прежнего снимка.
+  bool get replaces => replacesPhotoId != null || replacesClientId != null;
+
+  /// Это тот снимок, который заменяют.
+  bool replacesPhoto(PanelPhoto p) =>
+      (replacesPhotoId != null && p.id == replacesPhotoId) ||
+      (replacesClientId != null && p.clientId == replacesClientId);
 
   @override
   bool get held => draft;
@@ -217,6 +236,8 @@ class AddPhotoOp extends InspectionOp {
     draft: draft ?? this.draft,
     prepared: prepared ?? this.prepared,
     plateBoxes: plateBoxes ?? this.plateBoxes,
+    replacesPhotoId: replacesPhotoId,
+    replacesClientId: replacesClientId,
   );
 
   PanelPhoto get pendingPhoto => PanelPhoto.pending(
@@ -242,6 +263,8 @@ class AddPhotoOp extends InspectionOp {
       'plate_boxes': [
         for (final b in plateBoxes) [b.left, b.top, b.right, b.bottom],
       ],
+    'replaces_photo_id': ?replacesPhotoId,
+    'replaces_client_id': ?replacesClientId,
   };
 }
 
@@ -331,7 +354,13 @@ void _apply(InspectionPanel panel, InspectionOp op) {
       // сервер уже вернул этот снимок (ответ пришёл раньше, чем действие
       // снято, или потерялся и осмотр перечитан) — второй плитки не нужно
       if (panel.photos.any((p) => p.clientId == clientId)) return;
-      panel.photos.add(op.pendingPhoto);
+      final i = op.replaces ? panel.photos.indexWhere(op.replacesPhoto) : -1;
+      if (i == -1) {
+        panel.photos.add(op.pendingPhoto);
+      } else {
+        // закрашенная копия — на месте снимка, который заменяет
+        panel.photos[i] = op.pendingPhoto;
+      }
       panel.photoCount = panel.photos.length;
     case DeletePhotoOp(:final photoId, :final clientId):
       panel.photos.removeWhere(
@@ -391,7 +420,12 @@ InspectionOverview applyPendingOverview(
       case AddPhotoOp(:final clientId):
         // уже на сервере — как в [applyPending]
         if (view.photos.any((p) => p.clientId == clientId)) continue;
-        view.add(op.pendingPhoto);
+        final i = op.replaces ? view.photos.indexWhere(op.replacesPhoto) : -1;
+        if (i == -1) {
+          view.add(op.pendingPhoto);
+        } else {
+          view.photos[i] = op.pendingPhoto;
+        }
       case DeletePhotoOp(:final photoId, :final clientId):
         view.photos.removeWhere(
           (p) =>

@@ -93,12 +93,17 @@ class _Server extends MockInspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   }) async {
-    await _net('photo $panelId');
+    await photoGate;
+    await _net(replaces == null ? 'photo $panelId' : 'replace $replaces');
     final panel = await super.uploadPhoto(
       panelId,
       filePath,
       clientId: clientId,
+      source: source,
+      takenAt: takenAt,
+      replaces: replaces,
     );
     if (loseNextPhotoResponse) {
       loseNextPhotoResponse = false;
@@ -115,6 +120,9 @@ class _Server extends MockInspectionRepository {
 
   /// Пока не завершится — загрузка заметки «идёт».
   Future<void>? audioGate;
+
+  /// То же для снимков.
+  Future<void>? photoGate;
 
   /// Как настоящий multipart: файла нет — FileSystemException.
   @override
@@ -288,6 +296,102 @@ void main() {
       expect(store.panelById(fender).photos, hasLength(1));
     },
   );
+
+  group('«Скрыть номер» у загруженного снимка', () {
+    Future<(InspectionStore, InspectionOutbox)> withPhotos(
+      _Server server,
+      int count,
+    ) async {
+      final outbox = (await registry(server)).forInspection(1);
+      final store = await openStore(server, outbox);
+      for (var i = 0; i < count; i++) {
+        await store.uploadPhoto(fender, photoFile('p$i').path);
+      }
+      server.calls.clear();
+      return (store, outbox);
+    }
+
+    test(
+      'одно действие замены вместо «загрузить + удалить», на том же месте',
+      () async {
+        final server = _Server();
+        final (store, outbox) = await withPhotos(server, 3);
+        final old = store.panelById(fender).photos[1];
+
+        await store.replaceWithMasked(fender, old, photoFile('masked').path);
+        await outbox.flush();
+
+        expect(server.calls, ['replace ${old.id}']);
+        final photos = store.panelById(fender).photos;
+        expect(photos, hasLength(3));
+        expect(photos[1].id, isNot(old.id));
+        expect(photos.where((p) => p.id == old.id), isEmpty);
+      },
+    );
+
+    test('без сети копия сразу на месте снимка, второй плитки нет', () async {
+      final server = _Server();
+      final (store, outbox) = await withPhotos(server, 2);
+      final old = store.panelById(fender).photos.first;
+      server.offline = true;
+
+      await store.replaceWithMasked(fender, old, photoFile('masked').path);
+
+      final photos = store.panelById(fender).photos;
+      expect(photos, hasLength(2));
+      expect(photos.first.isPending, isTrue);
+      expect(outbox.pending.whereType<DeletePhotoOp>(), isEmpty);
+    });
+
+    test('снимок как раз уходит — замена найдёт его id по ключу', () async {
+      final server = _Server();
+      final outbox = (await registry(server)).forInspection(1);
+      final store = await openStore(server, outbox);
+      final gate = Completer<void>();
+      server.photoGate = gate.future;
+
+      unawaited(store.uploadPhoto(fender, photoFile('orig').path));
+      // копия файла в очередь — настоящий диск: ждём, пока снимок уходит
+      while (outbox.state != OutboxState.sending) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      final sending = store.panelById(fender).photos.single;
+      expect(sending.isPending, isTrue);
+
+      await store.replaceWithMasked(fender, sending, photoFile('m').path);
+      gate.complete();
+      await outbox.flush();
+
+      final photos = store.panelById(fender).photos;
+      expect(photos, hasLength(1));
+      expect(server.calls.last, startsWith('replace '));
+      expect(store.pendingCount, 0);
+    });
+
+    test('повторное закрашивание — новый файл, прежний стёрт', () async {
+      final server = _Server()..offline = true;
+      final outbox = (await registry(server)).forInspection(1);
+      final store = await openStore(server, outbox);
+      await store.uploadPhoto(fender, photoFile('orig').path);
+      final clientId = outbox.pending.whereType<AddPhotoOp>().single.clientId;
+
+      await outbox.updateQueuedPhoto(
+        clientId,
+        maskedPath: photoFile('m1').path,
+      );
+      final first = outbox.queuedPhoto(clientId)!.path;
+      await outbox.updateQueuedPhoto(
+        clientId,
+        maskedPath: photoFile('m2').path,
+      );
+      final second = outbox.queuedPhoto(clientId)!.path;
+
+      // экран кеширует картинку по пути: под тем же именем осталась бы прежняя
+      expect(second, isNot(first));
+      expect(File(first).existsSync(), isFalse);
+      expect(File(second).existsSync(), isTrue);
+    });
+  });
 
   group('голосовая заметка', () {
     File recording(String name) =>

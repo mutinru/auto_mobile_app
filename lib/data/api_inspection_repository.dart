@@ -141,6 +141,7 @@ class ApiInspectionRepository implements InspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   }) async => _panel(
     await _sendPhoto(
       '/inspections/$inspectionId/panels/$panelId/photos',
@@ -150,6 +151,7 @@ class ApiInspectionRepository implements InspectionRepository {
         'client_id': ?clientId,
         'source': source.apiValue,
         'taken_at': ?takenAt,
+        'replaces': ?replaces?.toString(),
       },
     ),
   );
@@ -162,6 +164,7 @@ class ApiInspectionRepository implements InspectionRepository {
     PhotoSource source = PhotoSource.camera,
     String? takenAt,
     bool prepared = false,
+    int? replaces,
   }) async => _overview(
     await _sendPhoto(
       '/inspections/$inspectionId/overview/photos',
@@ -172,6 +175,7 @@ class ApiInspectionRepository implements InspectionRepository {
         'client_id': ?clientId,
         'source': source.apiValue,
         'taken_at': ?takenAt,
+        'replaces': ?replaces?.toString(),
       },
     ),
   );

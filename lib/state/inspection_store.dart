@@ -494,9 +494,10 @@ class InspectionStore extends ChangeNotifier {
       _outbox?.updateQueuedPhoto(clientId, plateBoxes: plateBoxes);
 
   /// «Скрыть номер» у снимка, который уже не черновик: ещё в очереди — файл
-  /// подменяется закрашенным; уже на сервере — закрашенная копия
-  /// загружается вместо него (ракурс заменится сам, остальное — удалением
-  /// исходника).
+  /// подменяется закрашенным; уже на сервере (или как раз уходит) —
+  /// закрашенная копия заменяет его одним действием (`replaces`). Раньше это
+  /// были «загрузить + удалить»: на полном пункте загрузка упиралась в лимит,
+  /// а удаление проходило — снимок пропадал.
   Future<void> replaceWithMasked(
     String? panelId,
     PanelPhoto photo,
@@ -518,8 +519,10 @@ class InspectionStore extends ChangeNotifier {
       source: photo.source,
       takenAt: photo.takenAt,
       prepared: true,
+      // уходящий из очереди снимок id ещё не знает — найдётся по ключу
+      replacesPhotoId: photo.isPending ? null : photo.id,
+      replacesClientId: photo.isPending ? clientId : null,
     );
-    if (photo.slot == null) await outbox.deletePhoto(panelId, photo);
     unawaited(outbox.flush());
   }
 
